@@ -1,38 +1,55 @@
 import { useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { ELEMENTS, type Element } from '../calc';
+import { type Element } from '../calc';
 import { db, type ScrapType } from '../db/db';
 import { alive, remove, save } from '../db/repo';
 import { Card, ChemGrid, Modal, type ChemStr } from '../components/ui';
 import { fmt, num } from '../format';
-import { SCRAP_A_SECTION } from '../data/scrapA';
+import { SCRAP_A, SCRAP_A_SECTION } from '../data/scrapA';
 
-const COLS = ELEMENTS as unknown as Element[];
+// Порядок колонок как в таблице групп отходов (MetalWasteGroup): легирующие, затем типовые C и P
+const COLS: Element[] = ['Ni', 'Cr', 'Mo', 'Cu', 'Mn', 'W', 'V', 'Co', 'Si', 'Ti', 'Al', 'Nb'];
+const TYPICAL: Element[] = ['C', 'P'];
+const OWN = 'СВОИ ВИДЫ СКРАПА';
+
+type Sub = { name: string; key: string; rows: ScrapType[] };
+type Sec = { name: string; subs: Sub[] };
 
 export default function ScrapPage() {
   const rows = alive(useLiveQuery(() => db.scrap.toArray(), []) ?? []);
   const [q, setQ] = useState('');
   const [edit, setEdit] = useState<Partial<ScrapType> | null>(null);
   const [chem, setChem] = useState<ChemStr>({});
-  // раскрытые разделы (аккордеон); при поиске раскрыты все найденные
-  const [openSec, setOpenSec] = useState<Set<string>>(() => new Set(['СВОИ ВИДЫ СКРАПА']));
-  const toggle = (sec: string) => setOpenSec((o) => { const n = new Set(o); if (n.has(sec)) n.delete(sec); else n.add(sec); return n; });
+  // аккордеон по подгруппам: открыта одна подгруппа (как в исходной таблице)
+  const [openSub, setOpenSub] = useState<string | null>(null);
+  const searching = !!q.trim();
 
-  const groups = useMemo(() => {
+  const sections = useMemo(() => {
     const f = q.trim().toLowerCase();
-    const m = new Map<string, ScrapType[]>();
-    rows
-      .filter((r) => !f || r.code.toLowerCase().includes(f) || (r.group ?? '').toLowerCase().includes(f) || r.section.toLowerCase().includes(f))
-      .forEach((r) => {
-        const k = r.custom ? 'СВОИ ВИДЫ СКРАПА' : r.section;
-        m.set(k, [...(m.get(k) ?? []), r]);
-      });
-    const rank = (k: string) => (k.startsWith('СВОИ') ? 0 : k === SCRAP_A_SECTION ? 1 : 2);
-    return [...m.entries()].sort(([a], [b]) => rank(a) - rank(b));
+    const secs = new Map<string, Map<string, ScrapType[]>>();
+    // порядок как в исходной таблице: по номеру строки справочника, группа А — по порядку видов
+    const order = (r: ScrapType) => {
+      const a = SCRAP_A.findIndex((x) => `seed-scrap-a-${x.code}` === r.id);
+      if (a >= 0) return a;
+      const m = /^seed-scrap-(\d+)$/.exec(r.id);
+      return m ? 1000 + Number(m[1]) : 100000 + r.updatedAt / 1e13;
+    };
+    for (const r of [...rows].sort((x, y) => order(x) - order(y))) {
+      if (f && !`${r.code} ${r.group ?? ''} ${r.note ?? ''}`.toLowerCase().includes(f)) continue;
+      const sec = r.custom ? OWN : r.section;
+      const sub = r.custom ? 'Свои виды' : r.group || r.section;
+      if (!secs.has(sec)) secs.set(sec, new Map());
+      const m = secs.get(sec)!;
+      m.set(sub, [...(m.get(sub) ?? []), r]);
+    }
+    const rank = (k: string) => (k === OWN ? 0 : k === SCRAP_A_SECTION ? 1 : 2);
+    return [...secs.entries()]
+      .sort(([a], [b]) => rank(a) - rank(b))
+      .map(([name, m]): Sec => ({ name, subs: [...m.entries()].map(([sub, list]) => ({ name: sub, key: `${name}|${sub}`, rows: list })) }));
   }, [rows, q]);
 
   const open = (r?: ScrapType) => {
-    setEdit(r ?? { custom: true, section: 'СВОИ ВИДЫ СКРАПА', code: '' });
+    setEdit(r ?? { custom: true, section: OWN, code: '' });
     setChem(Object.fromEntries(Object.entries(r?.chem ?? {}).map(([k, v]) => [k, String(v)])));
   };
   const submit = async () => {
@@ -41,46 +58,54 @@ export default function ScrapPage() {
     await save(db.scrap, { ...(edit as ScrapType), chem: c });
     setEdit(null);
   };
+  const span = COLS.length + TYPICAL.length + 2;
 
   return (
     <div className="page-grid">
       <Card
-        title={`Скрап: группы отходов (${rows.length})`}
+        title={`Группы отходов (${rows.length})`}
         className="span-2"
         actions={
           <>
-            <input className="search" placeholder="Поиск по группе…" value={q} onChange={(e) => setQ(e.target.value)} />
-            <button className="btn ghost small" onClick={() => setOpenSec(new Set(groups.map(([g]) => g)))}>Развернуть все</button>
-            <button className="btn ghost small" onClick={() => setOpenSec(new Set())}>Свернуть все</button>
+            <input className="search" placeholder="По группе…" value={q} onChange={(e) => setQ(e.target.value)} />
             <button className="btn" onClick={() => open()}>+ Свой скрап</button>
           </>
         }
       >
-        <p className="hint">Составы прикидочные; C и P — типовые по разделу. Точный состав партии по входному контролю правится в добавке плавки.</p>
+        <p className="hint">Нажмите подгруппу, чтобы увидеть виды отходов и их химсостав. Составы прикидочные; C и P — типовые по разделу. Точный состав партии — по входному контролю.</p>
         <div className="table-wrap tall">
-          <table className="data">
+          <table className="data scrap-tree">
             <thead>
               <tr>
-                <th className="sticky">Группа</th>
+                <th className="sticky">Группа отходов</th>
                 {COLS.map((e) => <th key={e}>{e}%</th>)}
+                {TYPICAL.map((e) => <th key={e} className="typ" title="Типовое содержание">{e}%</th>)}
+                <th className="left">Прим.</th>
               </tr>
             </thead>
-            {groups.map(([sec, list]) => {
-              const isOpen = !!q.trim() || openSec.has(sec);
-              return (
-              <tbody key={sec}>
-                <tr className={`section-row clickable ${isOpen ? 'open' : ''}`} onClick={() => toggle(sec)}>
-                  <th className="sticky" colSpan={COLS.length + 1}><span className="chev">{isOpen ? '▾' : '▸'}</span> {sec} <small className="muted">({list.length})</small></th>
-                </tr>
-                {isOpen && list.map((r) => (
-                  <tr key={r.id} className="clickable" onClick={() => open(r)} title={[r.group, r.note].filter(Boolean).join(' · ')}>
-                    <th className="sticky">{r.code}</th>
-                    {COLS.map((e) => <td key={e}>{fmt(r.chem[e] ?? 0, 3)}</td>)}
-                  </tr>
-                ))}
+            {sections.map((sec) => (
+              <tbody key={sec.name}>
+                <tr className="sec-row"><th colSpan={span}><span className="tree-label">{sec.name}</span></th></tr>
+                {sec.subs.map((sub) => {
+                  const isOpen = searching || openSub === sub.key;
+                  return [
+                    <tr key={sub.key} className={`sub-row ${isOpen ? 'open' : ''}`} onClick={() => setOpenSub(isOpen && !searching ? null : sub.key)}>
+                      <th colSpan={span}><span className="tree-label"><span className="chev">{isOpen ? '▾' : '▸'}</span>{sub.name} <small>({sub.rows.length})</small></span></th>
+                    </tr>,
+                    ...(isOpen
+                      ? sub.rows.map((r) => (
+                          <tr key={r.id} className="clickable" onClick={() => open(r)}>
+                            <th className="sticky code">{r.code}</th>
+                            {COLS.map((e) => <td key={e}>{r.chem[e] ? fmt(r.chem[e]!, 3) : ''}</td>)}
+                            {TYPICAL.map((e) => <td key={e} className="typ">{r.chem[e] ? fmt(r.chem[e]!, 3) : ''}</td>)}
+                            <td className="left muted">{r.note ?? ''}</td>
+                          </tr>
+                        ))
+                      : []),
+                  ];
+                })}
               </tbody>
-              );
-            })}
+            ))}
           </table>
         </div>
       </Card>

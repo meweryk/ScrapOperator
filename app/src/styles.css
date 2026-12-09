@@ -285,3 +285,12 @@ table.data .section-row .chev { display: inline-block; width: 1em; }
 .charge-name .dot { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--accent); color: #111; font-size: 12px; }
 .charge-line { font-size: .85rem; }
 .charge-go { margin-top: 4px; color: var(--accent); font-weight: 600; font-size: .85rem; }
+/* Скрап: разделы → подгруппы (аккордеон) → виды, по образцу таблицы групп отходов */
+table.scrap-tree .sec-row th { background: linear-gradient(#3a3f47, #0d0f12 48%, #000 52%, #2c3036); color: #fff; font-weight: 800; letter-spacing: .02em; text-align: left; padding: 8px 12px; }
+table.scrap-tree .sub-row th { background: linear-gradient(#3d8fe0, #0b5d97 50%, #1f6fbf); color: #fff; font-weight: 700; text-align: left; padding: 8px 14px; cursor: pointer; user-select: none; border-top: 2px solid var(--panel); }
+table.scrap-tree .sub-row:hover th, table.scrap-tree .sub-row.open th { background: linear-gradient(#56a2ef, #1270b4 50%, #2a7fd0); }
+table.scrap-tree .sub-row small { opacity: .75; font-weight: 500; }
+table.scrap-tree .chev { display: inline-block; width: 1.1em; }
+table.scrap-tree th.code { padding-left: 26px; }
+table.scrap-tree .typ { color: var(--muted); }
+table.scrap-tree .tree-label { position: sticky; left: 12px; display: inline-block; max-width: calc(100vw - 90px); white-space: normal; }
