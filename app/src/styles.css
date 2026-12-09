@@ -192,3 +192,5 @@ table.data tfoot th, table.data tfoot td { border-top: 2px solid var(--line); }
   .ingot-row input.plain:first-child { grid-column: 1 / -1; }
   .pick-item { grid-template-columns: 70px 1fr; }
 }
+.push-right { margin-left: auto; }
+.data-actions { display: flex; flex-wrap: wrap; gap: 8px; }
