@@ -13,6 +13,9 @@ export default function ScrapPage() {
   const [q, setQ] = useState('');
   const [edit, setEdit] = useState<Partial<ScrapType> | null>(null);
   const [chem, setChem] = useState<ChemStr>({});
+  // раскрытые разделы (аккордеон); при поиске раскрыты все найденные
+  const [openSec, setOpenSec] = useState<Set<string>>(() => new Set(['СВОИ ВИДЫ СКРАПА']));
+  const toggle = (sec: string) => setOpenSec((o) => { const n = new Set(o); if (n.has(sec)) n.delete(sec); else n.add(sec); return n; });
 
   const groups = useMemo(() => {
     const f = q.trim().toLowerCase();
@@ -45,6 +48,8 @@ export default function ScrapPage() {
         actions={
           <>
             <input className="search" placeholder="Поиск по группе…" value={q} onChange={(e) => setQ(e.target.value)} />
+            <button className="btn ghost small" onClick={() => setOpenSec(new Set(groups.map(([g]) => g)))}>Развернуть все</button>
+            <button className="btn ghost small" onClick={() => setOpenSec(new Set())}>Свернуть все</button>
             <button className="btn" onClick={() => open()}>+ Свой скрап</button>
           </>
         }
@@ -58,17 +63,22 @@ export default function ScrapPage() {
                 {COLS.map((e) => <th key={e}>{e}%</th>)}
               </tr>
             </thead>
-            {groups.map(([sec, list]) => (
+            {groups.map(([sec, list]) => {
+              const isOpen = !!q.trim() || openSec.has(sec);
+              return (
               <tbody key={sec}>
-                <tr className="section-row"><th className="sticky" colSpan={COLS.length + 1}>{sec}</th></tr>
-                {list.map((r) => (
+                <tr className={`section-row clickable ${isOpen ? 'open' : ''}`} onClick={() => toggle(sec)}>
+                  <th className="sticky" colSpan={COLS.length + 1}><span className="chev">{isOpen ? '▾' : '▸'}</span> {sec} <small className="muted">({list.length})</small></th>
+                </tr>
+                {isOpen && list.map((r) => (
                   <tr key={r.id} className="clickable" onClick={() => open(r)} title={[r.group, r.note].filter(Boolean).join(' · ')}>
                     <th className="sticky">{r.code}</th>
                     {COLS.map((e) => <td key={e}>{fmt(r.chem[e] ?? 0, 3)}</td>)}
                   </tr>
                 ))}
               </tbody>
-            ))}
+              );
+            })}
           </table>
         </div>
       </Card>
