@@ -1,10 +1,11 @@
+import { computeStock } from '../stock/stock';
 import { ELEMENTS, type Element } from '../calc';
 import { db, type Chem, type FerroAlloy, type Process, type ScrapType, type SyncFields } from '../db/db';
 import { alive, save } from '../db/repo';
 import { computeStages, computeTotals, type Heat } from '../heat/model';
 import type { Table } from 'dexie';
 
-const TABLES = ['scrap', 'ferro', 'processes', 'heats', 'settings', 'photos'] as const;
+const TABLES = ['scrap', 'ferro', 'processes', 'heats', 'settings', 'photos', 'batches', 'writeoffs', 'suppliers'] as const;
 
 /** Полная резервная копия базы устройства (для переноса на другое устройство). */
 export async function backupJson(): Promise<string> {
@@ -72,7 +73,27 @@ export async function catalogWorkbook(procLabel: (id: string) => string) {
     rs.addRow([p.name, 'шихта', ...p.scrap]);
     rs.addRow([p.name, 'ферро', ...p.ferro]);
   });
-  [hs, ss, fs, rs].forEach((w) => (w.views = [{ state: 'frozen', xSplit: 1, ySplit: 1 }]));
+  const stock = computeStock(await db.batches.toArray(), await db.heats.toArray(), await db.writeoffs.toArray());
+  const items = [...stock.values()].sort((a, b) => a.batch.name.localeCompare(b.batch.name) || a.batch.date.localeCompare(b.batch.date));
+  const ws = wb.addWorksheet('Склад');
+  ws.addRow(['Материал', 'Вид', '№ партии', 'Поставщик', 'Дата прихода', 'Документ', 'Принято, т', 'Израсходовано, т', 'Списано, т', 'Остаток, т', 'Засор, %', 'Цена за т', ...ELEMENTS, 'Примечание']).font = bold;
+  items.forEach((s, i) => {
+    const b = s.batch;
+    const r = ws.addRow([b.name, b.kind === 'ferro' ? 'ферро' : 'скрап', b.batch, b.supplier ?? '', b.date, b.doc ?? '', s.received, s.consumed, s.writtenOff, null, b.contamination ?? null, b.price ?? null, ...chemCells(b.chem), b.note ?? '']);
+    const n = i + 2;
+    r.getCell(10).value = { formula: `G${n}-H${n}-I${n}`, result: s.remaining };
+  });
+  const ms = wb.addWorksheet('Движение');
+  ms.addRow(['Дата', 'Операция', 'Материал', '№ партии', 'Масса, т', 'Основание']).font = bold;
+  const moves: (string | number)[][] = [];
+  for (const s of items) {
+    const b = s.batch;
+    moves.push([b.date, 'Приход', b.name, b.batch, s.received, [b.supplier, b.doc].filter(Boolean).join(' · ')]);
+    s.uses.forEach((u) => moves.push([u.date, 'Расход', b.name, b.batch, -u.mass, `плавка № ${u.heatNumber}, ${u.stage}`]));
+    s.writeoffs.forEach((w) => moves.push([w.date, 'Списание', b.name, b.batch, -w.mass, w.reason]));
+  }
+  moves.sort((a, b) => String(a[0]).localeCompare(String(b[0]))).forEach((m) => ms.addRow(m));
+  [hs, ss, fs, rs, ws, ms].forEach((w) => (w.views = [{ state: 'frozen', xSplit: 1, ySplit: 1 }]));
   return wb;
 }
 

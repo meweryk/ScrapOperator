@@ -13,6 +13,8 @@ import { heatWorkbook } from '../io/heatExcel';
 import { Report } from '../components/Report';
 import { PhotosCard } from '../components/Photos';
 import { download, safeName, XLSX_TYPE } from '../io/download';
+import { useStock } from '../stock/useStock';
+import { fifo, type BatchStock } from '../stock/stock';
 
 type Tab = 'passport' | 'totals' | string; // string = id этапа
 
@@ -269,7 +271,9 @@ function StageView({ h, i, calc, target, min, max, rec, procs, procLabel, update
   const st = h.stages[i];
   const c = calc[i];
   const [picker, setPicker] = useState<'scrap' | 'ferro' | null>(null);
+  const [stockPick, setStockPick] = useState(false);
   const [edit, setEdit] = useState<Addition | null>(null);
+  const stock = useStock();
   const setStage = (fn: (s: Stage) => Stage) => update((x) => { x.stages[i] = fn(x.stages[i]); return x; });
   const status = (k: number, v: number) => (!v ? '' : max[k] > 0 && v > max[k] ? 'over' : min[k] > 0 && v < min[k] ? 'under' : 'ok');
   const startPct = c.start.el.map((m) => (c.start.mass > 0 ? (100 * m) / c.start.mass : 0));
@@ -312,6 +316,7 @@ function StageView({ h, i, calc, target, min, max, rec, procs, procLabel, update
           <div className="card-actions">
             <button className="btn small" onClick={() => setPicker('scrap')}>+ Скрап</button>
             <button className="btn small" onClick={() => setPicker('ferro')}>+ Ферросплав</button>
+            <button className="btn small" onClick={() => setStockPick(true)}>+ Со склада</button>
             <button className="btn ghost small" onClick={() => setEdit({ id: uid(), name: '', kind: 'scrap', chem: {}, mass: 0, contamination: 0, source: 'manual' })}>+ Вручную</button>
           </div>
         </div>
@@ -388,28 +393,63 @@ function StageView({ h, i, calc, target, min, max, rec, procs, procLabel, update
               {c.elDelta && (
                 <tr>
                   <th className="sticky">Прогноз − факт, кг</th>
-                  {c.elDelta.map((d, k) => <td key={k} className={Math.abs(d) < 5e-4 ? '' : d > 0 ? 'over' : 'ok'}>{Math.abs(d) < 5e-4 ? '' : Math.round(d * 1000)}</td>)}
+                  {c.elDelta.map((d, k) => <td key={k} className={Math.abs(d) < 5e-4 ? '' : d > 0 ? 'loss' : 'gain'}>{Math.abs(d) < 5e-4 ? '' : Math.round(d * 1000)}</td>)}
                 </tr>
               )}
             </tbody>
           </table>
         </div>
+        <p className="hint"><span className="legend over" /> выше max <span className="legend under" /> ниже min — требует корректировки.</p>
         {c.elDelta && <p className="hint">Положительное значение: элемента получено меньше прогноза (разбаланс, потери). Отрицательное: экономия.</p>}
       </Card>
 
       {st.kind === 'pour' && <ResultsCard h={h} update={update} />}
 
       <MaterialPicker open={!!picker} mode={picker ?? 'scrap'} onClose={() => setPicker(null)} onPick={addPicked} />
-      <AdditionModal a={edit} onClose={() => setEdit(null)} onSave={saveAdd} onDelete={(a) => { setStage((s) => ({ ...s, additions: s.additions.filter((x) => x.id !== a.id) })); setEdit(null); }} />
+      <StockPicker open={stockPick} stock={stock} onClose={() => setStockPick(false)} onPick={(b) => {
+        setStockPick(false);
+        setEdit({ id: uid(), name: b.batch.name, batch: b.batch.batch, kind: b.batch.kind, chem: { ...b.batch.chem }, mass: 0, contamination: b.batch.contamination ?? 0, source: 'stock', refId: b.batch.refId, batchId: b.batch.id });
+      }} />
+      <AdditionModal a={edit} stock={stock} onClose={() => setEdit(null)} onSave={saveAdd} onDelete={(a) => { setStage((s) => ({ ...s, additions: s.additions.filter((x) => x.id !== a.id) })); setEdit(null); }} />
     </div>
   );
 }
 
-function AdditionModal({ a, onClose, onSave, onDelete }: { a: Addition | null; onClose: () => void; onSave: (a: Addition) => void; onDelete: (a: Addition) => void }) {
+function StockPicker({ open, stock, onClose, onPick }: { open: boolean; stock: Map<string, BatchStock> | undefined; onClose: () => void; onPick: (b: BatchStock) => void }) {
+  const [q, setQ] = useState('');
+  if (!open) return null;
+  const f = q.trim().toLowerCase();
+  const list = [...(stock?.values() ?? [])]
+    .filter((s) => s.remaining > 1e-6 && (!f || `${s.batch.name} ${s.batch.batch} ${s.batch.supplier ?? ''}`.toLowerCase().includes(f)))
+    .sort((a, b) => a.batch.name.localeCompare(b.batch.name) || a.batch.date.localeCompare(b.batch.date));
+  return (
+    <Modal open onClose={onClose} title="Со склада: партия">
+      <input className="search wide" autoFocus placeholder="Поиск: материал, партия, поставщик" value={q} onChange={(e) => setQ(e.target.value)} />
+      {list.length === 0 ? (
+        <p className="hint">На складе нет партий с остатком. Оформите приход на вкладке «Склад».</p>
+      ) : (
+        <div className="pick-list">
+          {list.map((s) => (
+            <button key={s.batch.id} className="pick-item stock-item" onClick={() => onPick(s)}>
+              <b>{s.batch.name}</b> <small className="muted">{s.batch.kind === 'ferro' ? 'ферро' : 'скрап'} · партия {s.batch.batch || '—'} · {s.batch.date}</small>
+              <span className="pick-mass">{fmt(s.remaining, 3)} т</span>
+            </button>
+          ))}
+        </div>
+      )}
+      <p className="hint">Химсостав и засор подставляются по входному контролю партии, их можно поправить.</p>
+    </Modal>
+  );
+}
+
+function AdditionModal({ a, stock, onClose, onSave, onDelete }: { a: Addition | null; stock: Map<string, BatchStock> | undefined; onClose: () => void; onSave: (a: Addition) => void; onDelete: (a: Addition) => void }) {
   const [d, setD] = useState<Addition | null>(a);
   useEffect(() => setD(a), [a]);
   if (!d) return null;
   const exists = !!a && a.mass > 0;
+  const bs = d.batchId ? stock?.get(d.batchId) : undefined;
+  // остаток без учёта этой добавки (если она уже сохранена в плавке)
+  const avail = bs ? bs.remaining + (a?.batchId === d.batchId ? a?.mass ?? 0 : 0) : undefined;
   return (
     <Modal open onClose={onClose} title={d.name ? `Добавка: ${d.name}` : 'Добавка'}>
       <div className="form">
@@ -431,6 +471,11 @@ function AdditionModal({ a, onClose, onSave, onDelete }: { a: Addition | null; o
           </label>
           <NumField label="Засор" suffix="%" value={d.contamination} onChange={(v) => setD({ ...d, contamination: v })} />
         </div>
+        {d.batchId && (bs ? (
+          <p className={d.mass > (avail ?? 0) + 1e-9 ? 'warn' : 'hint'}>
+            Склад: партия {bs.batch.batch || '—'}, доступно {fmt(avail ?? 0, 3)} т{d.mass > (avail ?? 0) + 1e-9 ? ` — масса больше остатка на ${fmt(d.mass - (avail ?? 0), 3)} т` : ''}.
+          </p>
+        ) : <p className="hint">Партия склада удалена — добавка останется без привязки к остатку.</p>)}
         <div className="sub-label">Химсостав, %</div>
         <ChemNums value={d.chem} onChange={(chem) => setD({ ...d, chem })} />
         <div className="modal-actions">
@@ -443,8 +488,21 @@ function AdditionModal({ a, onClose, onSave, onDelete }: { a: Addition | null; o
 }
 
 function FerroCard({ c, target, K, procName, onAdd }: { c: StageCalc; target: ElVec; K: ElVec; procName: string; onAdd: (a: Addition[]) => void }) {
-  const ferro = alive(useLiveQuery(() => db.ferro.toArray(), []) ?? []);
+  const catalog = alive(useLiveQuery(() => db.ferro.toArray(), []) ?? []);
+  const stock = useStock();
   const [sel, setSel] = useState<string[]>([]);
+  // выбранная партия склада по каждому сплаву ('' = химия из справочника)
+  const [lot, setLot] = useState<Record<string, string>>({});
+  const lots = (id: string) => (stock ? fifo(stock, id) : []);
+  const lotOf = (id: string) => {
+    const v = lot[id];
+    if (v === '') return undefined;
+    return lots(id).find((b) => b.batch.id === v) ?? lots(id)[0];
+  };
+  const ferro = catalog.map((f) => {
+    const b = sel.includes(f.id) ? lotOf(f.id) : undefined;
+    return b ? { ...f, chem: { ...f.chem, ...b.batch.chem }, batchId: b.batch.id, batchNo: b.batch.batch, avail: b.remaining } : { ...f, batchId: undefined, batchNo: undefined, avail: undefined };
+  });
   const chosen = sel.map((id) => ferro.find((f) => f.id === id)).filter(Boolean) as typeof ferro;
   const usable = chosen.filter((a) => target[idx(a.lead)] > 0);
   const base = c.forecast; // начало этапа + уже внесённые добавки
@@ -479,7 +537,14 @@ function FerroCard({ c, target, K, procName, onAdd }: { c: StageCalc; target: El
                   <div key={a.id} className="result-item">
                     <span className="result-grade">{a.grade}</span>
                     <span className="result-mass">{kg(r.masses[j])}</span>
-                    <small>{a.lead}: {fmt(pct[idx(a.lead)], 3)} → {fmt(target[idx(a.lead)], 3)}%</small>
+                    <small>{a.lead}: {fmt(pct[idx(a.lead)], 3)} → {fmt(target[idx(a.lead)], 3)}% (в сплаве {fmt(a.chem[a.lead] ?? 0, 2)}%)</small>
+                    {lots(a.id).length > 0 && (
+                      <select className="lot-select" value={a.batchId ?? ''} onChange={(e) => setLot((l) => ({ ...l, [a.id]: e.target.value }))}>
+                        <option value="">химия справочника</option>
+                        {lots(a.id).map((b) => <option key={b.batch.id} value={b.batch.id}>партия {b.batch.batch || '—'} · {b.batch.date} · ост. {fmt(b.remaining, 3)} т</option>)}
+                      </select>
+                    )}
+                    {a.avail !== undefined && r.masses[j] > a.avail + 1e-9 && <small className="warn-text">больше остатка партии ({fmt(a.avail, 3)} т)</small>}
                   </div>
                 ))}
               </div>
@@ -493,9 +558,10 @@ function FerroCard({ c, target, K, procName, onAdd }: { c: StageCalc; target: El
                     usable
                       .map((a, j) => ({ a, m: Math.round(r.masses[j] * 1000) / 1000 }))
                       .filter((x) => x.m > 0)
-                      .map(({ a, m }) => ({ id: uid(), name: a.grade, kind: 'ferro' as const, mass: m, contamination: 0, chem: a.chem, source: 'ferro' as const, refId: a.id })),
+                      .map(({ a, m }) => ({ id: uid(), name: a.grade, kind: 'ferro' as const, mass: m, contamination: 0, chem: a.chem, source: a.batchId ? 'stock' as const : 'ferro' as const, refId: a.id, batchId: a.batchId, batch: a.batchNo })),
                   );
                   setSel([]);
+                  setLot({});
                 }}
               >
                 Внести в добавки этапа
@@ -593,7 +659,7 @@ function Totals({ h, calc }: { h: Heat; calc: StageCalc[] }) {
                     <td>{Math.round(t.chargedEl[i] * 1000)}</td>
                     <td>{fmt(t.outPct![i], 3)}</td>
                     <td>{Math.round(t.elOut![i] * 1000)}</td>
-                    <td className={t.elLoss![i] > 0 ? 'over' : 'ok'}>{Math.round(t.elLoss![i] * 1000)}</td>
+                    <td className={t.elLoss![i] > 0 ? 'loss' : 'gain'}>{Math.round(t.elLoss![i] * 1000)}</td>
                     <td>{fmt(t.elLossPct![i], 1)}</td>
                     <td>{t.chargedEl[i] > 0 ? fmt(t.elOut![i] / t.chargedEl[i], 3) : ''}</td>
                   </tr>

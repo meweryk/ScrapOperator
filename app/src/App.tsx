@@ -6,11 +6,12 @@ import RecoveryPage from './pages/RecoveryPage';
 import HeatsPage from './pages/HeatsPage';
 import HeatPage from './pages/HeatPage';
 import AboutPage from './pages/AboutPage';
+import WarehousePage from './pages/WarehousePage';
 import { APP_VERSION, START_YEAR } from './data/versions';
 import { currentUser, setCurrentUser } from './db/repo';
 import { Modal } from './components/ui';
 
-type PageId = 'heats' | 'calc' | 'scrap' | 'ferro' | 'recovery' | 'about';
+type PageId = 'heats' | 'calc' | 'scrap' | 'ferro' | 'recovery' | 'stock' | 'about';
 
 const ICON: Record<PageId, ReactNode> = {
   heats: <svg viewBox="0 0 24 24"><path d="M12 2c1 4 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5 0 2 1 3 2 3 0-3-1-5 1-8.5z" /></svg>,
@@ -18,6 +19,7 @@ const ICON: Record<PageId, ReactNode> = {
   scrap: <svg viewBox="0 0 24 24"><path d="M3 7l9-4 9 4-9 4-9-4zm0 5l9 4 9-4M3 17l9 4 9-4" /></svg>,
   ferro: <svg viewBox="0 0 24 24"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3" /></svg>,
   about: <svg viewBox="0 0 24 24"><path d="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 16v-5M12 8h.01" /></svg>,
+  stock: <svg viewBox="0 0 24 24"><path d="M3 9l9-6 9 6v12H3V9zM7 21v-7h10v7M7 17h10" /></svg>,
   recovery: <svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></svg>,
 };
 
@@ -27,6 +29,7 @@ const PAGES: { id: PageId; title: string; short: string }[] = [
   { id: 'scrap', title: 'Скрап', short: 'Скрап' },
   { id: 'ferro', title: 'Ферросплавы', short: 'Ферро' },
   { id: 'recovery', title: 'Усвоение', short: 'Усвоение' },
+  { id: 'stock', title: 'Склад', short: 'Склад' },
   { id: 'about', title: 'О программе', short: 'Инфо' },
 ];
 
@@ -61,7 +64,7 @@ export default function App() {
     <div className="app">
       <aside className="sidebar">
         <div className="brand">
-          <span className="brand-mark">SO</span>
+          <img className="brand-logo" src="logo.png" alt="" width="36" height="36" />
           <span>ScrapOperator</span>
         </div>
         <nav>
@@ -96,6 +99,7 @@ export default function App() {
           {page === 'scrap' && <ScrapPage />}
           {page === 'ferro' && <FerroPage />}
           {page === 'recovery' && <RecoveryPage />}
+          {page === 'stock' && <WarehousePage />}
         </div>
       </main>
 

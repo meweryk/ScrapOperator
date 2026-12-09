@@ -40,7 +40,7 @@ export function Report({ h, rec, procLabel, onClose }: { h: Heat; rec: RecoveryT
             <h1>Отчёт по плавке № {h.number}</h1>
             <div className="r-sub">{h.grade || 'марка не задана'}{h.furnace ? ` · ${h.furnace}` : ''}</div>
           </div>
-          <div className="r-brand">ScrapOperator</div>
+          <div className="r-brand"><img src="logo.png" alt="" width="22" height="22" /> ScrapOperator</div>
         </header>
 
         <table className="r-kv">
