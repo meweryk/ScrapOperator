@@ -1,5 +1,6 @@
 import Dexie, { type Table } from 'dexie';
 import type { Element } from '../calc';
+import type { Heat } from '../heat/model';
 
 /**
  * Каждая запись готова к будущей синхронизации между устройствами:
@@ -33,6 +34,16 @@ export interface FerroAlloy extends SyncFields {
   note?: string;
 }
 
+/** Процесс выплавки: набор коэффициентов усвоения из шихты и из ферросплавов. */
+export interface Process extends SyncFields {
+  name: string;
+  scrap: number[];
+  ferro: number[];
+  builtin?: boolean;
+  note?: string;
+  order?: number;
+}
+
 export interface Setting extends SyncFields {
   value: unknown;
 }
@@ -41,12 +52,20 @@ class ScrapDB extends Dexie {
   scrap!: Table<ScrapType, string>;
   ferro!: Table<FerroAlloy, string>;
   settings!: Table<Setting, string>;
+  heats!: Table<Heat, string>;
+  processes!: Table<Process, string>;
   constructor() {
     super('scrapoperator');
     this.version(1).stores({
       scrap: 'id, code, section, updatedAt, deleted',
       ferro: 'id, grade, lead, updatedAt, deleted',
       settings: 'id, updatedAt',
+    });
+    this.version(2).stores({
+      heats: 'id, number, date, grade, updatedAt, deleted',
+    });
+    this.version(3).stores({
+      processes: 'id, name, updatedAt, deleted',
     });
   }
 }

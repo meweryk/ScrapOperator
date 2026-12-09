@@ -2,6 +2,7 @@ import { db, type SyncFields } from './db';
 import type { Table } from 'dexie';
 import scrapSeed from '../data/scrap.json';
 import { FERRO_SEED } from '../data/ferroalloys';
+import { DEFAULT_RECOVERY, METHOD_LABEL, type PresetMethod } from '../calc/recovery';
 
 const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now().toString(36));
 
@@ -44,6 +45,23 @@ export async function setSetting(key: string, value: unknown) {
 export async function seed() {
   const dev = deviceId();
   const now = Date.now();
+  if ((await db.processes.count()) === 0) {
+    // перенос коэффициентов, отредактированных в версии этапа 1
+    const old = (await db.settings.get('recovery'))?.value as typeof DEFAULT_RECOVERY | undefined;
+    await db.processes.bulkPut(
+      (Object.keys(METHOD_LABEL) as PresetMethod[]).map((m, i) => ({
+        id: m,
+        name: METHOD_LABEL[m],
+        scrap: (old?.[m] ?? DEFAULT_RECOVERY[m]).scrap.slice(),
+        ferro: (old?.[m] ?? DEFAULT_RECOVERY[m]).ferro.slice(),
+        builtin: true,
+        order: i,
+        updatedAt: now,
+        deviceId: dev,
+        deleted: 0 as const,
+      })),
+    );
+  }
   await db.transaction('rw', db.scrap, db.ferro, async () => {
     if ((await db.scrap.count()) === 0) {
       await db.scrap.bulkPut(

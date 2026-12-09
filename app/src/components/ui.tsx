@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { ELEMENTS, type Element } from '../calc';
 
 export function Card({ title, actions, children, className = '' }: { title?: ReactNode; actions?: ReactNode; children: ReactNode; className?: string }) {
@@ -59,6 +59,69 @@ export function Modal({ open, onClose, title, children }: { open: boolean; onClo
         </header>
         {children}
       </div>
+    </div>
+  );
+}
+
+/** Числовое поле, которое хранит число, но не мешает вводить «0.» и пустое значение. */
+export function Num({ value, onChange, className = '', placeholder, autoFocus }: { value: number; onChange: (v: number) => void; className?: string; placeholder?: string; autoFocus?: boolean }) {
+  const [s, setS] = useState(value ? String(value) : '');
+  const [focus, setFocus] = useState(false);
+  useEffect(() => {
+    if (!focus) setS(value ? String(value) : '');
+  }, [value, focus]);
+  return (
+    <input
+      className={className}
+      inputMode="decimal"
+      value={s}
+      placeholder={placeholder ?? '—'}
+      autoFocus={autoFocus}
+      onFocus={() => setFocus(true)}
+      onBlur={() => setFocus(false)}
+      onChange={(e) => {
+        const t = e.target.value.replace(',', '.');
+        setS(t);
+        const n = parseFloat(t);
+        onChange(isFinite(n) ? n : 0);
+      }}
+    />
+  );
+}
+
+export function NumField({ label, value, onChange, suffix }: { label: string; value: number; onChange: (v: number) => void; suffix?: string }) {
+  return (
+    <label className="field">
+      <span className="field-label">{label}</span>
+      <span className="field-box">
+        <Num value={value} onChange={onChange} />
+        {suffix && <span className="field-suffix">{suffix}</span>}
+      </span>
+    </label>
+  );
+}
+
+export function TextField({ label, value, onChange, type = 'text' }: { label: string; value: string; onChange: (v: string) => void; type?: string }) {
+  return (
+    <label className="field">
+      <span className="field-label">{label}</span>
+      <span className="field-box">
+        <input type={type} value={value} onChange={(e) => onChange(e.target.value)} />
+      </span>
+    </label>
+  );
+}
+
+/** Химсостав как числа (Chem). */
+export function ChemNums({ value, onChange, highlight }: { value: Partial<Record<Element, number>>; onChange: (v: Partial<Record<Element, number>>) => void; highlight?: Element[] }) {
+  return (
+    <div className="chem-grid">
+      {ELEMENTS.map((e) => (
+        <label key={e} className={`chem-cell ${highlight?.includes(e) ? 'hl' : ''}`}>
+          <span>{e}</span>
+          <Num value={value[e] ?? 0} onChange={(n) => onChange({ ...value, [e]: n || undefined })} />
+        </label>
+      ))}
     </div>
   );
 }
