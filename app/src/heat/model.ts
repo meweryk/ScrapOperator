@@ -25,8 +25,10 @@ export interface Addition {
   contamination: number;
   chem: Chem;
   /** Откуда взят состав: справочник скрапа, ферросплавов или вручную */
-  source?: 'scrap' | 'ferro' | 'manual';
+  source?: 'scrap' | 'ferro' | 'manual' | 'stock';
   refId?: string;
+  /** Партия со склада (списывается автоматически) */
+  batchId?: string;
 }
 
 export interface Sample {

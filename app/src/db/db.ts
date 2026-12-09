@@ -57,6 +57,43 @@ export interface Photo extends SyncFields {
   takenAt: number;
 }
 
+/** Партия на складе: приход с входным контролем химсостава. */
+export interface Batch extends SyncFields {
+  kind: 'scrap' | 'ferro';
+  /** Ссылка на справочник (вид скрапа или ферросплав) */
+  refId?: string;
+  name: string;
+  batch: string;
+  supplier?: string;
+  date: string;
+  /** Принято, т */
+  mass: number;
+  /** Засор, % */
+  contamination?: number;
+  /** Химсостав по входному контролю, % */
+  chem: Chem;
+  /** Накладная / сертификат */
+  doc?: string;
+  /** Цена за тонну */
+  price?: number;
+  note?: string;
+}
+
+/** Списание со склада вне плавок (инвентаризация, брак, передача). */
+export interface WriteOff extends SyncFields {
+  batchId: string;
+  date: string;
+  mass: number;
+  reason: string;
+}
+
+export interface Supplier extends SyncFields {
+  name: string;
+  contact?: string;
+  phone?: string;
+  note?: string;
+}
+
 export interface Setting extends SyncFields {
   value: unknown;
 }
@@ -68,6 +105,9 @@ class ScrapDB extends Dexie {
   heats!: Table<Heat, string>;
   processes!: Table<Process, string>;
   photos!: Table<Photo, string>;
+  batches!: Table<Batch, string>;
+  writeoffs!: Table<WriteOff, string>;
+  suppliers!: Table<Supplier, string>;
   constructor() {
     super('scrapoperator');
     this.version(1).stores({
@@ -83,6 +123,11 @@ class ScrapDB extends Dexie {
     });
     this.version(4).stores({
       photos: 'id, heatId, stageId, updatedAt, deleted',
+    });
+    this.version(5).stores({
+      batches: 'id, kind, refId, name, batch, date, updatedAt, deleted',
+      writeoffs: 'id, batchId, date, updatedAt, deleted',
+      suppliers: 'id, name, updatedAt, deleted',
     });
   }
 }

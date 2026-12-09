@@ -144,6 +144,7 @@ export default function FerroCalc() {
                 </tbody>
               </table>
             </div>
+            <p className="hint"><span className="legend over" /> выше max <span className="legend under" /> ниже min</p>
             <p className="hint">Усвоение («{procs.label(d.method)}», из ферросплавов): {ELEMENTS.map((e: Element, i) => `${e} ${K[i]}`).join(' · ')}</p>
           </>
         )}
