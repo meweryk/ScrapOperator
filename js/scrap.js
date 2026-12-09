@@ -471,11 +471,14 @@ function ferrosplav() {
     if (x > 100) {
         mess = "суммарное содержание хим. элементов " + x + "% > 100%, откорректируйте хим. состав";
         show('block', mess);
-        fs.length = 0;
+        var bad = nom[nom.length - 1]; //элемент, ввод которого отменяется
         nom.length--;
-        fs.length = 0;
+        if (bad > 4) {
+            bad--;
+        }
+        $("#ferros .row .cell").eq(bad).css("background", "linear-gradient(lightyellow, #778899)").removeClass("disabled"); //снова делаем кнопку активной
+        return; //не затираем ранее введённые ферросплавы
     } //проверка на содержание хим. элементов больше 100%*/
-    alert(nom);
     let k = nom.length - 1;
     ferros[k] = fs; //массив с данными по добавляесым феросплавам для расчёта
     return;
@@ -500,12 +503,21 @@ function payment(clear) {
         prognoz_pp_m[] - прогнозируемый вес и масса содержащихся в нём хим элементов после добавки выбранных ферросплавов
         ferros[][0...20] - массив с расчётным весом и химсоставом выбранных для добавления ферросплавов
     */
-    alert(cham_pp);
     if (clear == "reset") {
         ferros.length = 0;
         nom.length = 0;
         ferros_prom = 0;
         return
+    }
+    if (nom.length === 0 || ferros.length < nom.length) {
+        mess = "Выберите ферросплавы для расчёта и введите их химсостав.";
+        show('block', mess);
+        return;
+    }
+    if (!(check(cham_pp[0]) > 0)) {
+        mess = "Сначала введите массу и химсостав взвешенного полупродукта (кнопка в таблице «итог»), расчёт добавок ведётся от него.";
+        show('block', mess);
+        return;
     }
     var Prognoz_fer_pp = [];
     var cham_el = ['C', 'Ni', 'Cr', 'Mo', 'P', 'Cu', 'Mn', 'W', 'V', 'Co', 'Si', 'Ti', 'Al', 'Nb'];
@@ -533,6 +545,9 @@ function payment(clear) {
         for (i = 0; i < nom.length; i++) {
             let k = nom[i]; //рассчитываемый элемент                
             ferros_prom[i] = (Prognoz_fer_pp[0] * (cham_aver[k] - Prognoz_fer_pp[k + 1])) / (K_ass[k] * (ferros[i][k + 7] - cham_aver[k])).toFixed(3);
+            if (ferros[i][4] + ferros_prom[i] < 0) {
+                ferros_prom[i] = -ferros[i][4]; //добавка не может быть отрицательной: элемент уже выше расчётного содержания
+            }
             ferros[i][4] = ferros[i][4] + ferros_prom[i];
             ferros[i][6] = ferros[i][4];
             if (n == (iter - 1)) {
@@ -567,7 +582,7 @@ function payment(clear) {
             } //вывод в документ итоговой итерации
             show_mess(mess, "#ferros .ui-widget-content");
             Prognoz[0] = cham_pp[0];
-            for (i = 1; i < 14; i++) {
+            for (i = 1; i < Prognoz.length; i++) {
                 Prognoz[i] = Prognoz[0] * cham_pp[i] / 100; //устанавливка исходных значений для нового прогнозирования
             }
         }
@@ -637,7 +652,7 @@ $(function () { // Ждём загрузки страницы
     $("#ready").click(function () { // Событие клика на "добавить"	   
         $("#chamgod").fadeOut(500); // Медленно убираем всплывающее окно
     });
-    $(".close_ready").click(function () { // Событие клика на затемненный фон	   
+    $("#chamgod .close_ready").click(function () { // Событие клика на затемненный фон	   
         $("#chamgod").fadeOut(500); // Медленно убираем всплывающее окно
     });
 });
@@ -659,7 +674,7 @@ $(function () { // Ждём загрузки страницы
     $("#plavka_bg").click(function () { // Событие клика на затемненный фон	   
         $("#plavka").fadeOut(500); // Медленно убираем всплывающее окно
     });
-    $(".close_ready").click(function () { // Событие клика на затемненный фон	   
+    $("#plavka .close_ready").click(function () { // Событие клика на затемненный фон	   
         $("#plavka").fadeOut(500); // Медленно убираем всплывающее окно
     });
 });
@@ -676,7 +691,7 @@ $(function () { // Ждём загрузки страницы
     $("#kanav_bg").click(function () { // Событие клика на затемненный фон	   
         $("#kanav").fadeOut(500); // Медленно убираем всплывающее окно
     });
-    $(".close_ready").click(function () { // Событие клика на затемненный фон	   
+    $("#kanav .close_ready").click(function () { // Событие клика на затемненный фон	   
         $("#kanav").fadeOut(500); // Медленно убираем всплывающее окно		
     });
 });
@@ -705,7 +720,7 @@ $(function () { // Ждём загрузки страницы
             return;
         }
     });
-    $(".close_ready").click(function () { // Событие клика на затемненный фон	   
+    $("#material .close_ready").click(function () { // Событие клика на затемненный фон	   
         $("#material").fadeOut(500); // Медленно убираем всплывающее окно
     });
 });
@@ -743,7 +758,7 @@ $(function () { // Ждём загрузки страницы
             return;
         }
     });
-    $(".close_ready").click(function () { // Событие клика на затемненный фон	   
+    $("#add_pp .close_ready").click(function () { // Событие клика на затемненный фон	   
         $("#add_pp").fadeOut(500); // Медленно убираем всплывающее окно
     });
 });
@@ -780,7 +795,7 @@ $(function () { // Ждём загрузки страницы
             return;
         }
     });
-    $(".close_ready").click(function () { // Событие клика на затемненный фон
+    $("#material_ferro .close_ready").click(function () { // Событие клика на затемненный фон
         $("#material_ferro").fadeOut(500); // Медленно убираем всплывающее окно
         nom.length = nom.length - 1; //убираем название элемента если ввода не с формы было
     });
