@@ -28,6 +28,16 @@ jobs:
       - run: npm ci
       - run: npm run build:native
       - run: npx cap sync android
+      - name: Постоянный ключ подписи из фразы (секрет ANDROID_SIGNING_SEED)
+        env:
+          ANDROID_SIGNING_SEED: ${{ secrets.ANDROID_SIGNING_SEED }}
+        if: env.ANDROID_SIGNING_SEED != ''
+        run: |
+          pip install --quiet pycryptodome cryptography
+          PW=$(python ../.github/scripts/keystore.py "$RUNNER_TEMP/release.p12")
+          echo "::add-mask::$PW"
+          echo "ANDROID_KEYSTORE_FILE=$RUNNER_TEMP/release.p12" >> "$GITHUB_ENV"
+          echo "ANDROID_KEYSTORE_PASSWORD=$PW" >> "$GITHUB_ENV"
       - name: Ключ подписи (если задан секрет ANDROID_KEYSTORE_B64)
         env:
           KS: ${{ secrets.ANDROID_KEYSTORE_B64 }}
@@ -38,8 +48,9 @@ jobs:
       - name: Сборка APK
         working-directory: app/android
         env:
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KS_PASSWORD_SECRET: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
+          export ANDROID_KEYSTORE_PASSWORD="${ANDROID_KEYSTORE_PASSWORD:-$KS_PASSWORD_SECRET}"
           chmod +x gradlew
           ./gradlew --no-daemon assembleRelease
           V=$(node -p "require('../package.json').version")
