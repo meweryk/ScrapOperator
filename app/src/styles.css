@@ -294,3 +294,5 @@ table.scrap-tree .chev { display: inline-block; width: 1.1em; }
 table.scrap-tree th.code { padding-left: 26px; }
 table.scrap-tree .typ { color: var(--muted); }
 table.scrap-tree .tree-label { position: sticky; left: 12px; display: inline-block; max-width: calc(100vw - 90px); white-space: normal; }
+.update-banner { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 10px 16px 0; padding: 10px 14px; border-radius: 12px; background: color-mix(in srgb, var(--accent) 16%, var(--panel)); border: 1px solid var(--accent); font-weight: 600; }
+.update-banner span { flex: 1 1 200px; }

@@ -10,6 +10,7 @@ import WarehousePage from './pages/WarehousePage';
 import { APP_VERSION, START_YEAR } from './data/versions';
 import { currentUser, setCurrentUser } from './db/repo';
 import { Modal } from './components/ui';
+import { UpdateBanner } from './components/UpdateBanner';
 
 type PageId = 'heats' | 'calc' | 'scrap' | 'ferro' | 'recovery' | 'stock' | 'about';
 
@@ -91,6 +92,7 @@ export default function App() {
             <span className="user-name">{user || 'Войти'}</span>
           </button>
         </header>
+        <UpdateBanner />
         <div className="content">
           {page === 'heats' && !route.heat && <HeatsPage open={openHeat} />}
           {page === 'heats' && route.heat && <HeatPage key={route.heat} id={route.heat} onBack={() => go('heats')} />}
