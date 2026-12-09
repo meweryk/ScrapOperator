@@ -274,3 +274,14 @@ table.data td.strong-cell { font-weight: 700; }
 .pick-item.stock-item .pick-mass { grid-column: 2; grid-row: 1 / span 2; align-self: center; font-weight: 700; color: var(--accent); }
 .lot-select { margin-top: 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 4px 6px; color: var(--text); font-size: 12px; max-width: 100%; }
 .warn-text { color: var(--over) !important; font-weight: 600; }
+table.data .section-row.clickable th { cursor: pointer; user-select: none; padding-top: 9px; padding-bottom: 9px; }
+table.data .section-row.clickable:hover th { color: var(--accent); }
+table.data .section-row .chev { display: inline-block; width: 1em; }
+.charge-card { border-color: var(--accent); }
+.charge-stages { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; }
+.charge-stage { display: flex; flex-direction: column; gap: 3px; text-align: left; background: var(--panel-2); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; color: var(--text); cursor: pointer; }
+.charge-stage:hover { border-color: var(--accent); }
+.charge-name { font-weight: 700; display: flex; align-items: center; gap: 8px; }
+.charge-name .dot { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--accent); color: #111; font-size: 12px; }
+.charge-line { font-size: .85rem; }
+.charge-go { margin-top: 4px; color: var(--accent); font-weight: 600; font-size: .85rem; }

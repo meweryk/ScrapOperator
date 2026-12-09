@@ -82,7 +82,7 @@ export default function HeatPage({ id, onBack }: { id: string; onBack: () => voi
         </button>
       </div>
 
-      {tab === 'passport' && <Passport h={h} procs={procs.list} update={update} onDelete={async () => { await remove(db.heats, h.id); onBack(); }} />}
+      {tab === 'passport' && <Passport h={h} calc={calc} onGo={setTab} procs={procs.list} update={update} onDelete={async () => { await remove(db.heats, h.id); onBack(); }} />}
       {stageIdx >= 0 && (
         <StageView
           key={h.stages[stageIdx].id}
@@ -107,7 +107,7 @@ export default function HeatPage({ id, onBack }: { id: string; onBack: () => voi
 
 /* ---------------- Паспорт ---------------- */
 
-function Passport({ h, procs, update, onDelete }: { h: Heat; procs: Process[]; update: (fn: (x: Heat) => Heat) => void; onDelete: () => void }) {
+function Passport({ h, calc, onGo, procs, update, onDelete }: { h: Heat; calc: StageCalc[]; onGo: (tab: string) => void; procs: Process[]; update: (fn: (x: Heat) => Heat) => void; onDelete: () => void }) {
   const plan = planCharge(h.plan);
   const insertStage = (kind: StageKind) =>
     update((x) => {
@@ -118,6 +118,25 @@ function Passport({ h, procs, update, onDelete }: { h: Heat; procs: Process[]; u
   const [confirmDel, setConfirmDel] = useState(false);
   return (
     <div className="page-grid">
+      <Card title="Шихта и ферросплавы на плавку" className="span-2 charge-card">
+        <p className="hint">Шихта (скрап) и ферросплавы задаются на каждом этапе плавки: завалка — на «Расплавлении», доводка — на «Рафинировке» и следующих этапах. Нажмите этап, чтобы добавить материалы.</p>
+        <div className="charge-stages">
+          {h.stages.map((s, i) => {
+            const scrap = s.additions.filter((a) => a.kind === 'scrap');
+            const ferro = s.additions.filter((a) => a.kind === 'ferro');
+            const t = (l: typeof scrap) => l.reduce((m, a) => m + a.mass, 0);
+            return (
+              <button key={s.id} className="charge-stage" onClick={() => onGo(s.id)}>
+                <span className="charge-name"><span className="dot">{i + 1}</span>{s.name}</span>
+                <span className="charge-line">Шихта: {scrap.length ? `${scrap.length} поз., ${fmt(t(scrap), 3)} т` : '—'}</span>
+                <span className="charge-line">Ферросплавы: {ferro.length ? `${ferro.length} поз., ${fmt(t(ferro), 3)} т` : '—'}</span>
+                {calc[i] && calc[i].forecast.mass > 0 && <span className="charge-line muted">Металл по прогнозу: {fmt(calc[i].forecast.mass, 3)} т</span>}
+                <span className="charge-go">{s.additions.length ? 'Открыть →' : '+ Добавить материалы →'}</span>
+              </button>
+            );
+          })}
+        </div>
+      </Card>
       <Card title="Паспорт плавки">
         <div className="row-fields">
           <TextField label="Номер плавки *" value={h.number} onChange={(v) => update((x) => ({ ...x, number: v }))} />
@@ -312,9 +331,9 @@ function StageView({ h, i, calc, target, min, max, rec, procs, procLabel, update
           </p>
         )}
         <div className="card-head sub">
-          <h3>Добавки{st.kind === 'melt' ? ' (завалка)' : ''}</h3>
+          <h3>{st.kind === 'melt' ? 'Шихта (завалка) и ферросплавы' : 'Шихта и ферросплавы этапа'}</h3>
           <div className="card-actions">
-            <button className="btn small" onClick={() => setPicker('scrap')}>+ Скрап</button>
+            <button className="btn small" onClick={() => setPicker('scrap')}>+ Шихта (скрап)</button>
             <button className="btn small" onClick={() => setPicker('ferro')}>+ Ферросплав</button>
             <button className="btn small" onClick={() => setStockPick(true)}>+ Со склада</button>
             <button className="btn ghost small" onClick={() => setEdit({ id: uid(), name: '', kind: 'scrap', chem: {}, mass: 0, contamination: 0, source: 'manual' })}>+ Вручную</button>

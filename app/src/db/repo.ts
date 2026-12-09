@@ -3,6 +3,7 @@ import type { Table } from 'dexie';
 import scrapSeed from '../data/scrap.json';
 import { FERRO_SEED } from '../data/ferroalloys';
 import { typicalCP } from '../data/scrapTypical';
+import { scrapARows } from '../data/scrapA';
 import { DEFAULT_RECOVERY, METHOD_LABEL, type PresetMethod } from '../calc/recovery';
 
 const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now().toString(36));
@@ -99,6 +100,11 @@ async function migrate(dev: string, now: number) {
     const rows = await db.scrap.where('id').startsWith('seed-scrap-').toArray();
     await db.scrap.bulkPut(rows.filter((r) => r.chem.C === undefined).map((r) => ({ ...r, chem: { ...typicalCP(r.section, r.group), ...r.chem }, updatedAt: now })));
     await db.settings.put({ id: 'migr-scrap-cp-1', value: true, updatedAt: now, deviceId: dev });
+  }
+  if (!(await db.settings.get('migr-scrap-a-1'))) {
+    const have = new Set((await db.scrap.toArray()).map((r) => r.id));
+    await db.scrap.bulkPut(scrapARows(now, dev).filter((r) => !have.has(r.id)));
+    await db.settings.put({ id: 'migr-scrap-a-1', value: true, updatedAt: now, deviceId: dev });
   }
   if (!(await db.settings.get('migr-fs55-1'))) {
     const has = (await db.ferro.toArray()).some((f) => f.grade === 'ФС55');
