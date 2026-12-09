@@ -3,7 +3,7 @@ import type { Table } from 'dexie';
 import scrapSeed from '../data/scrap.json';
 import { FERRO_SEED } from '../data/ferroalloys';
 import { typicalCP } from '../data/scrapTypical';
-import { scrapARows } from '../data/scrapA';
+import { SCRAP_A, scrapARows } from '../data/scrapA';
 import { DEFAULT_RECOVERY, METHOD_LABEL, type PresetMethod } from '../calc/recovery';
 
 const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now().toString(36));
@@ -105,6 +105,14 @@ async function migrate(dev: string, now: number) {
     const have = new Set((await db.scrap.toArray()).map((r) => r.id));
     await db.scrap.bulkPut(scrapARows(now, dev).filter((r) => !have.has(r.id)));
     await db.settings.put({ id: 'migr-scrap-a-1', value: true, updatedAt: now, deviceId: dev });
+  }
+  if (!(await db.settings.get('migr-scrap-a-2'))) {
+    // группа А: подгруппы для аккордеона, наименование вида — в примечание
+    for (const a of SCRAP_A) {
+      const cur = await db.scrap.get(`seed-scrap-a-${a.code}`);
+      if (cur) await db.scrap.put({ ...cur, group: a.group, note: a.note, updatedAt: now, deviceId: dev });
+    }
+    await db.settings.put({ id: 'migr-scrap-a-2', value: true, updatedAt: now, deviceId: dev });
   }
   if (!(await db.settings.get('migr-fs55-1'))) {
     const has = (await db.ferro.toArray()).some((f) => f.grade === 'ФС55');
