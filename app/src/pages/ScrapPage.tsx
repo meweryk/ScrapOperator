@@ -6,7 +6,7 @@ import { alive, remove, save } from '../db/repo';
 import { Card, ChemGrid, Modal, type ChemStr } from '../components/ui';
 import { fmt, num } from '../format';
 
-const COLS = ELEMENTS.filter((e) => e !== 'P') as Element[];
+const COLS = ELEMENTS as unknown as Element[];
 
 export default function ScrapPage() {
   const rows = alive(useLiveQuery(() => db.scrap.toArray(), []) ?? []);
@@ -49,6 +49,7 @@ export default function ScrapPage() {
           </>
         }
       >
+        <p className="hint">Составы прикидочные; C и P — типовые по разделу. Точный состав партии по входному контролю правится в добавке плавки.</p>
         <div className="table-wrap tall">
           <table className="data">
             <thead>

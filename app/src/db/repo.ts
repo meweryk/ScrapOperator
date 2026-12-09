@@ -2,6 +2,7 @@ import { db, type SyncFields } from './db';
 import type { Table } from 'dexie';
 import scrapSeed from '../data/scrap.json';
 import { FERRO_SEED } from '../data/ferroalloys';
+import { typicalCP } from '../data/scrapTypical';
 import { DEFAULT_RECOVERY, METHOD_LABEL, type PresetMethod } from '../calc/recovery';
 
 const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now().toString(36));
@@ -70,7 +71,7 @@ export async function seed() {
           code: r.code,
           section: r.section,
           group: r.group ?? undefined,
-          chem: Object.fromEntries(Object.entries(r.chem).filter(([k]) => k !== 'Fe')),
+          chem: { ...typicalCP(r.section, r.group), ...Object.fromEntries(Object.entries(r.chem).filter(([k]) => k !== 'Fe')) },
           note: r.note,
           updatedAt: now,
           deviceId: dev,
@@ -82,11 +83,27 @@ export async function seed() {
       await db.ferro.bulkPut(FERRO_SEED.map((f, i) => ({ ...f, id: `seed-ferro-${i}`, updatedAt: now, deviceId: dev, deleted: 0 })));
     }
   });
+  await migrate(dev, now);
   if (navigator.storage?.persist) {
     try {
       await navigator.storage.persist();
     } catch {
       /* браузер может отказать — данные всё равно хранятся */
     }
+  }
+}
+
+/** Обновления справочников для уже заполненных баз. */
+async function migrate(dev: string, now: number) {
+  if (!(await db.settings.get('migr-scrap-cp-1'))) {
+    const rows = await db.scrap.where('id').startsWith('seed-scrap-').toArray();
+    await db.scrap.bulkPut(rows.filter((r) => r.chem.C === undefined).map((r) => ({ ...r, chem: { ...typicalCP(r.section, r.group), ...r.chem }, updatedAt: now })));
+    await db.settings.put({ id: 'migr-scrap-cp-1', value: true, updatedAt: now, deviceId: dev });
+  }
+  if (!(await db.settings.get('migr-fs55-1'))) {
+    const has = (await db.ferro.toArray()).some((f) => f.grade === 'ФС55');
+    const seed = FERRO_SEED.find((f) => f.grade === 'ФС55');
+    if (!has && seed) await db.ferro.put({ ...seed, id: 'seed-ferro-fs55', updatedAt: now, deviceId: dev, deleted: 0 });
+    await db.settings.put({ id: 'migr-fs55-1', value: true, updatedAt: now, deviceId: dev });
   }
 }
