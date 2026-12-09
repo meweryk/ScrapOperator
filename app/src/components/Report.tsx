@@ -1,3 +1,4 @@
+import { isNative } from '../native/platform';
 import { createPortal } from 'react-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { ELEMENTS, planCharge, targetChem, type ElVec, type RecoveryTable } from '../calc';
@@ -30,7 +31,7 @@ export function Report({ h, rec, procLabel, onClose }: { h: Heat; rec: RecoveryT
   return createPortal(
     <div className="report-overlay">
       <div className="report-toolbar">
-        <button className="btn" onClick={() => window.print()}>Печать / сохранить PDF</button>
+        <button className="btn" onClick={printReport}>Печать / сохранить PDF</button>
         <button className="btn ghost" onClick={onClose}>Закрыть</button>
         <span className="hint">В окне печати выберите «Сохранить как PDF».</span>
       </div>
@@ -154,4 +155,10 @@ export function Report({ h, rec, procLabel, onClose }: { h: Heat; rec: RecoveryT
     </div>,
     document.body,
   );
+}
+
+async function printReport() {
+  if (!isNative) return window.print();
+  const { Printer } = await import('@capgo/capacitor-printer');
+  await Printer.printWebView({ name: document.title || 'ScrapOperator' });
 }

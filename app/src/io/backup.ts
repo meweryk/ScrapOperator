@@ -5,7 +5,7 @@ import { alive, save } from '../db/repo';
 import { computeStages, computeTotals, type Heat } from '../heat/model';
 import type { Table } from 'dexie';
 
-const TABLES = ['scrap', 'ferro', 'processes', 'heats', 'settings', 'photos', 'batches', 'writeoffs', 'suppliers'] as const;
+export const TABLES = ['scrap', 'ferro', 'processes', 'heats', 'settings', 'photos', 'batches', 'writeoffs', 'suppliers'] as const;
 
 /** Полная резервная копия базы устройства (для переноса на другое устройство). */
 export async function backupJson(): Promise<string> {
