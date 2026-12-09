@@ -1,4 +1,5 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { flush, mirrorState, onMirror } from '../native/mirror';
 import { Card } from './ui';
 import { backupJson, catalogWorkbook, importCatalog, restoreJson } from '../io/backup';
 import { download, XLSX_TYPE } from '../io/download';
@@ -48,8 +49,31 @@ export function DataCard() {
           return `Восстановлено: новых ${r.added}, обновлено ${r.updated}, без изменений ${r.skipped}.`;
         });
       }} />
+      <StorageLine />
       {msg && <p className={msg.startsWith('Ошибка') ? 'warn' : 'hint'}>{msg}</p>}
       <p className="hint">Резервная копия переносит все плавки и справочники на другое устройство; при восстановлении более свежие записи побеждают. Справочники можно править в Excel и загружать обратно (листы «Скрап», «Ферросплавы», «Усвоение»).</p>
     </Card>
+  );
+}
+
+/** Где лежат данные: файл на телефоне (Android-приложение) или хранилище браузера (PWA). */
+function StorageLine() {
+  const [m, setM] = useState(mirrorState());
+  const [persisted, setPersisted] = useState<boolean | null>(null);
+  useEffect(() => onMirror(setM), []);
+  useEffect(() => { navigator.storage?.persisted?.().then(setPersisted).catch(() => undefined); }, []);
+  if (m.enabled)
+    return (
+      <p className={m.error ? 'warn' : 'hint'}>
+        База хранится в файле телефона: <b>{m.place}/scrapoperator-db.json</b>, фото в папке photos, ежедневные копии в backups.
+        {m.lastSaved ? ` Сохранено в ${new Date(m.lastSaved).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}.` : ''}
+        {m.error ? ` Ошибка записи: ${m.error}` : ''}{' '}
+        <button className="btn ghost small" onClick={() => flush()}>Сохранить сейчас</button>
+      </p>
+    );
+  return (
+    <p className="hint">
+      В браузере база хранится в памяти сайта{persisted ? ' (защищена от автоочистки)' : ''}. Очистка данных сайта в браузере её удалит, поэтому делайте резервную копию или установите Android-приложение, оно пишет базу в файл на телефоне.
+    </p>
   );
 }
