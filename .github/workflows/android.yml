@@ -11,6 +11,10 @@ permissions:
 jobs:
   apk:
     runs-on: ubuntu-latest
+    env:
+      # секреты на уровне задания: условие шага (if) не видит env самого шага
+      HAS_SEED: ${{ secrets.ANDROID_SIGNING_SEED != '' }}
+      HAS_KS: ${{ secrets.ANDROID_KEYSTORE_B64 != '' }}
     defaults:
       run:
         working-directory: app
@@ -31,7 +35,7 @@ jobs:
       - name: Постоянный ключ подписи из фразы (секрет ANDROID_SIGNING_SEED)
         env:
           ANDROID_SIGNING_SEED: ${{ secrets.ANDROID_SIGNING_SEED }}
-        if: env.ANDROID_SIGNING_SEED != ''
+        if: env.HAS_SEED == 'true'
         run: |
           pip install --quiet pycryptodome cryptography
           PW=$(python ../.github/scripts/keystore.py "$RUNNER_TEMP/release.p12")
@@ -41,7 +45,7 @@ jobs:
       - name: Ключ подписи (если задан секрет ANDROID_KEYSTORE_B64)
         env:
           KS: ${{ secrets.ANDROID_KEYSTORE_B64 }}
-        if: env.KS != ''
+        if: env.HAS_KS == 'true' && env.HAS_SEED != 'true'
         run: |
           echo "$KS" | base64 -d > "$RUNNER_TEMP/release.keystore"
           echo "ANDROID_KEYSTORE_FILE=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
@@ -53,6 +57,8 @@ jobs:
           export ANDROID_KEYSTORE_PASSWORD="${ANDROID_KEYSTORE_PASSWORD:-$KS_PASSWORD_SECRET}"
           chmod +x gradlew
           ./gradlew --no-daemon assembleRelease
+          echo "Подпись: $([ -n "$ANDROID_KEYSTORE_FILE" ] && echo постоянный ключ || echo отладочный ключ)"
+          keytool -printcert -jarfile app/build/outputs/apk/release/app-release.apk | grep -m1 SHA256 || true
           V=$(node -p "require('../package.json').version")
           echo "V=$V" >> "$GITHUB_ENV"
           mkdir -p ../out
