@@ -44,6 +44,19 @@ export interface Process extends SyncFields {
   order?: number;
 }
 
+/** Фото или скриншот плавильной карты, химанализа и т. п. Хранится на устройстве. */
+export interface Photo extends SyncFields {
+  heatId: string;
+  stageId?: string;
+  caption: string;
+  /** Сжатое изображение (JPEG, data URL) */
+  image: string;
+  thumb: string;
+  width: number;
+  height: number;
+  takenAt: number;
+}
+
 export interface Setting extends SyncFields {
   value: unknown;
 }
@@ -54,6 +67,7 @@ class ScrapDB extends Dexie {
   settings!: Table<Setting, string>;
   heats!: Table<Heat, string>;
   processes!: Table<Process, string>;
+  photos!: Table<Photo, string>;
   constructor() {
     super('scrapoperator');
     this.version(1).stores({
@@ -66,6 +80,9 @@ class ScrapDB extends Dexie {
     });
     this.version(3).stores({
       processes: 'id, name, updatedAt, deleted',
+    });
+    this.version(4).stores({
+      photos: 'id, heatId, stageId, updatedAt, deleted',
     });
   }
 }

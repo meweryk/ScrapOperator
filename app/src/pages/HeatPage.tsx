@@ -10,6 +10,8 @@ import { Card, ChemNums, Modal, Num, NumField, TextField } from '../components/u
 import { MaterialPicker } from '../components/MaterialPicker';
 import { fmt, kg } from '../format';
 import { heatWorkbook } from '../io/heatExcel';
+import { Report } from '../components/Report';
+import { PhotosCard } from '../components/Photos';
 import { download, safeName, XLSX_TYPE } from '../io/download';
 
 type Tab = 'passport' | 'totals' | string; // string = id этапа
@@ -18,6 +20,7 @@ export default function HeatPage({ id, onBack }: { id: string; onBack: () => voi
   const stored = useLiveQuery(() => db.heats.get(id), [id]);
   const [h, setH] = useState<Heat | null>(null);
   const [tab, setTab] = useState<Tab>('passport');
+  const [report, setReport] = useState(false);
   const timer = useRef<number | undefined>(undefined);
   const procs = useProcesses();
   const rec = procs.table;
@@ -60,6 +63,7 @@ export default function HeatPage({ id, onBack }: { id: string; onBack: () => voi
         >
           Excel
         </button>
+        <button className="btn ghost small" onClick={() => setReport(true)}>Отчёт / PDF</button>
       </div>
       <div className="stepper">
         <button className={`step ${tab === 'passport' ? 'active' : ''}`} onClick={() => setTab('passport')}>
@@ -94,6 +98,7 @@ export default function HeatPage({ id, onBack }: { id: string; onBack: () => voi
         />
       )}
       {tab === 'totals' && <Totals h={h} calc={calc} />}
+      {report && <Report h={h} rec={rec} procLabel={procs.label} onClose={() => setReport(false)} />}
     </div>
   );
 }
@@ -201,6 +206,8 @@ function Passport({ h, procs, update, onDelete }: { h: Heat; procs: Process[]; u
         )}
         {plan.warnings.map((w) => <p key={w} className="warn">{w}</p>)}
       </Card>
+
+      <PhotosCard heat={h} />
 
       <Card className="span-2">
         {!confirmDel ? (
