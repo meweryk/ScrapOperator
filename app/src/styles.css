@@ -237,3 +237,9 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; }
   .report-toolbar { display: none; }
   .report { box-shadow: none; margin: 0; padding: 0; width: auto; min-height: 0; }
 }
+.heat-bar { flex-wrap: wrap; }
+.heat-bar .btn { white-space: nowrap; }
+@media (max-width: 900px) {
+  .heat-title { order: -1; flex-basis: 100%; }
+  .heat-bar .push-right { margin-left: auto; }
+}
