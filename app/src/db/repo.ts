@@ -1,0 +1,74 @@
+import { db, type SyncFields } from './db';
+import type { Table } from 'dexie';
+import scrapSeed from '../data/scrap.json';
+import { FERRO_SEED } from '../data/ferroalloys';
+
+const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now().toString(36));
+
+export function deviceId(): string {
+  let id = localStorage.getItem('so-device');
+  if (!id) {
+    id = uuid();
+    localStorage.setItem('so-device', id);
+  }
+  return id;
+}
+
+/** Текущий пользователь (локальный профиль). Настоящие аккаунты появятся вместе с сервером синхронизации. */
+export const currentUser = () => localStorage.getItem('so-user') ?? '';
+export const setCurrentUser = (nick: string) => localStorage.setItem('so-user', nick.trim());
+
+/** Слой репозитория: всё чтение и запись идут через него, сюда позже встанет синхронизация. */
+export async function save<T extends SyncFields>(table: Table<T, string>, rec: Omit<T, keyof SyncFields> & Partial<SyncFields>): Promise<T> {
+  const full = { ...rec, id: rec.id ?? uuid(), updatedAt: Date.now(), deviceId: deviceId(), author: currentUser(), deleted: 0 } as T;
+  await table.put(full);
+  return full;
+}
+
+export async function remove<T extends SyncFields>(table: Table<T, string>, id: string) {
+  await table.update(id, { deleted: 1, updatedAt: Date.now(), deviceId: deviceId(), author: currentUser() } as never);
+}
+
+export const alive = <T extends SyncFields>(rows: T[]) => rows.filter((r) => !r.deleted);
+
+export async function getSetting<V>(key: string, def: V): Promise<V> {
+  const s = await db.settings.get(key);
+  return s ? (s.value as V) : def;
+}
+
+export async function setSetting(key: string, value: unknown) {
+  await db.settings.put({ id: key, value, updatedAt: Date.now(), deviceId: deviceId(), author: currentUser() });
+}
+
+/** Первичное заполнение справочников из таблиц исходной программы. */
+export async function seed() {
+  const dev = deviceId();
+  const now = Date.now();
+  await db.transaction('rw', db.scrap, db.ferro, async () => {
+    if ((await db.scrap.count()) === 0) {
+      await db.scrap.bulkPut(
+        (scrapSeed as unknown as { code: string; section: string; group: string | null; chem: Record<string, number>; note?: string }[]).map((r, i) => ({
+          id: `seed-scrap-${i}`,
+          code: r.code,
+          section: r.section,
+          group: r.group ?? undefined,
+          chem: Object.fromEntries(Object.entries(r.chem).filter(([k]) => k !== 'Fe')),
+          note: r.note,
+          updatedAt: now,
+          deviceId: dev,
+          deleted: 0,
+        })),
+      );
+    }
+    if ((await db.ferro.count()) === 0) {
+      await db.ferro.bulkPut(FERRO_SEED.map((f, i) => ({ ...f, id: `seed-ferro-${i}`, updatedAt: now, deviceId: dev, deleted: 0 })));
+    }
+  });
+  if (navigator.storage?.persist) {
+    try {
+      await navigator.storage.persist();
+    } catch {
+      /* браузер может отказать — данные всё равно хранятся */
+    }
+  }
+}
