@@ -5,16 +5,19 @@ import FerroPage from './pages/FerroPage';
 import RecoveryPage from './pages/RecoveryPage';
 import HeatsPage from './pages/HeatsPage';
 import HeatPage from './pages/HeatPage';
+import AboutPage from './pages/AboutPage';
+import { APP_VERSION, START_YEAR } from './data/versions';
 import { currentUser, setCurrentUser } from './db/repo';
 import { Modal } from './components/ui';
 
-type PageId = 'heats' | 'calc' | 'scrap' | 'ferro' | 'recovery';
+type PageId = 'heats' | 'calc' | 'scrap' | 'ferro' | 'recovery' | 'about';
 
 const ICON: Record<PageId, ReactNode> = {
   heats: <svg viewBox="0 0 24 24"><path d="M12 2c1 4 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5 0 2 1 3 2 3 0-3-1-5 1-8.5z" /></svg>,
   calc: <svg viewBox="0 0 24 24"><path d="M6 2h12a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM8 6h8M8 11h2M14 11h2M8 15h2M14 15h2M8 19h2M14 19h2" /></svg>,
   scrap: <svg viewBox="0 0 24 24"><path d="M3 7l9-4 9 4-9 4-9-4zm0 5l9 4 9-4M3 17l9 4 9-4" /></svg>,
   ferro: <svg viewBox="0 0 24 24"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3" /></svg>,
+  about: <svg viewBox="0 0 24 24"><path d="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 16v-5M12 8h.01" /></svg>,
   recovery: <svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></svg>,
 };
 
@@ -24,6 +27,7 @@ const PAGES: { id: PageId; title: string; short: string }[] = [
   { id: 'scrap', title: 'Скрап', short: 'Скрап' },
   { id: 'ferro', title: 'Ферросплавы', short: 'Ферро' },
   { id: 'recovery', title: 'Усвоение', short: 'Усвоение' },
+  { id: 'about', title: 'О программе', short: 'Инфо' },
 ];
 
 const fromHash = (): { page: PageId; heat?: string } => {
@@ -69,13 +73,16 @@ export default function App() {
           ))}
         </nav>
         <div className="sidebar-foot">
+          <button className="version-tag" onClick={() => go('about')} title="История версий">v{APP_VERSION}</button>
           <a href="../index.html">Старая версия</a>
+          <span className="copyright">© {START_YEAR} meweryk</span>
         </div>
       </aside>
 
       <main className="main">
         <header className="topbar">
           <h1>{cur.title}</h1>
+          <button className="info-btn" onClick={() => go('about')} aria-label="О программе">{ICON.about}<small>v{APP_VERSION}</small></button>
           <button className="user-btn" onClick={() => setAskUser(true)} title="Пользователь">
             <span className="avatar">{(user || '?').slice(0, 1).toUpperCase()}</span>
             <span className="user-name">{user || 'Войти'}</span>
@@ -85,6 +92,7 @@ export default function App() {
           {page === 'heats' && !route.heat && <HeatsPage open={openHeat} />}
           {page === 'heats' && route.heat && <HeatPage key={route.heat} id={route.heat} onBack={() => go('heats')} />}
           {page === 'calc' && <FerroCalc />}
+          {page === 'about' && <AboutPage />}
           {page === 'scrap' && <ScrapPage />}
           {page === 'ferro' && <FerroPage />}
           {page === 'recovery' && <RecoveryPage />}
@@ -92,7 +100,7 @@ export default function App() {
       </main>
 
       <nav className="bottom-nav">
-        {PAGES.map((p) => (
+        {PAGES.filter((p) => p.id !== 'about').map((p) => (
           <button key={p.id} className={p.id === page ? 'active' : ''} onClick={() => go(p.id)}>
             {ICON[p.id]}
             <span>{p.short}</span>
