@@ -5,6 +5,7 @@ import { db, type ScrapType } from '../db/db';
 import { alive, remove, save } from '../db/repo';
 import { Card, ChemGrid, Modal, type ChemStr } from '../components/ui';
 import { fmt, num } from '../format';
+import { SCRAP_A_SECTION } from '../data/scrapA';
 
 const COLS = ELEMENTS as unknown as Element[];
 
@@ -26,7 +27,8 @@ export default function ScrapPage() {
         const k = r.custom ? 'СВОИ ВИДЫ СКРАПА' : r.section;
         m.set(k, [...(m.get(k) ?? []), r]);
       });
-    return [...m.entries()].sort(([a], [b]) => (a.startsWith('СВОИ') ? -1 : b.startsWith('СВОИ') ? 1 : 0));
+    const rank = (k: string) => (k.startsWith('СВОИ') ? 0 : k === SCRAP_A_SECTION ? 1 : 2);
+    return [...m.entries()].sort(([a], [b]) => rank(a) - rank(b));
   }, [rows, q]);
 
   const open = (r?: ScrapType) => {
