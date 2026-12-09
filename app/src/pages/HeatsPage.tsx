@@ -3,6 +3,7 @@ import { db } from '../db/db';
 import { alive, save } from '../db/repo';
 import { computeStages, computeTotals, newHeat, type Heat } from '../heat/model';
 import { Card } from '../components/ui';
+import { DataCard } from '../components/DataCard';
 import { fmt } from '../format';
 
 export function stageStatus(h: Heat) {
@@ -43,6 +44,7 @@ export default function HeatsPage({ open }: { open: (id: string) => void }) {
           </div>
         )}
       </Card>
+      <DataCard />
     </div>
   );
 }

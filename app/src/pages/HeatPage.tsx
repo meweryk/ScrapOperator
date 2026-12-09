@@ -9,6 +9,8 @@ import { chemVec, computeStages, computeTotals, newStage, STAGE_LABEL, uid, type
 import { Card, ChemNums, Modal, Num, NumField, TextField } from '../components/ui';
 import { MaterialPicker } from '../components/MaterialPicker';
 import { fmt, kg } from '../format';
+import { heatWorkbook } from '../io/heatExcel';
+import { download, safeName, XLSX_TYPE } from '../io/download';
 
 type Tab = 'passport' | 'totals' | string; // string = id этапа
 
@@ -49,6 +51,15 @@ export default function HeatPage({ id, onBack }: { id: string; onBack: () => voi
         <div className="heat-title">
           <b>Плавка № {h.number}</b> <span className="muted">{h.grade}</span>
         </div>
+        <button
+          className="btn small push-right"
+          onClick={async () => {
+            const wb = await heatWorkbook(h, rec, procs.label);
+            download(await wb.xlsx.writeBuffer(), safeName(`Плавка_${h.number}_${h.date}.xlsx`), XLSX_TYPE);
+          }}
+        >
+          Excel
+        </button>
       </div>
       <div className="stepper">
         <button className={`step ${tab === 'passport' ? 'active' : ''}`} onClick={() => setTab('passport')}>
