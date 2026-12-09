@@ -30,11 +30,14 @@ export interface ChargeRow {
 
 export type RecoveryTable = Record<Method, Record<MaterialKind, ElVec>>;
 
+/** Коэффициенты процесса; неизвестный процесс — как «переплав отходов». */
+export const recoveryFor = (rec: RecoveryTable, m: Method, k: MaterialKind): ElVec => (rec[m] ?? rec.remelt ?? DEFAULT_RECOVERY.remelt)[k];
+
 export function chargeRow(it: ChargeItem, rec: RecoveryTable = DEFAULT_RECOVERY, feRecovery = FE_RECOVERY_DEFAULT): ChargeRow {
   const net = (it.mass * (100 - it.contamination)) / 100;
   const contaminationMass = (it.mass * it.contamination) / 100;
   const elMass = it.chem.map((p) => (net * p) / 100);
-  const K = rec[it.method][it.kind];
+  const K = recoveryFor(rec, it.method, it.kind);
   const fe = 100 - sum(it.chem); // прогнозируемый процент железа
   const forecastEl = elMass.map((m, i) => m * K[i]);
   const forecastMass = (net * fe * feRecovery) / 100 + sum(forecastEl);

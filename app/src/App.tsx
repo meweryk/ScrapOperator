@@ -3,45 +3,53 @@ import FerroCalc from './pages/FerroCalc';
 import ScrapPage from './pages/ScrapPage';
 import FerroPage from './pages/FerroPage';
 import RecoveryPage from './pages/RecoveryPage';
+import HeatsPage from './pages/HeatsPage';
+import HeatPage from './pages/HeatPage';
 import { currentUser, setCurrentUser } from './db/repo';
 import { Modal } from './components/ui';
 
-type PageId = 'heat' | 'scrap' | 'ferro' | 'recovery' | 'journal';
+type PageId = 'heats' | 'calc' | 'scrap' | 'ferro' | 'recovery';
 
 const ICON: Record<PageId, ReactNode> = {
-  heat: <svg viewBox="0 0 24 24"><path d="M12 2c1 4 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5 0 2 1 3 2 3 0-3-1-5 1-8.5z" /></svg>,
+  heats: <svg viewBox="0 0 24 24"><path d="M12 2c1 4 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5 0 2 1 3 2 3 0-3-1-5 1-8.5z" /></svg>,
+  calc: <svg viewBox="0 0 24 24"><path d="M6 2h12a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM8 6h8M8 11h2M14 11h2M8 15h2M14 15h2M8 19h2M14 19h2" /></svg>,
   scrap: <svg viewBox="0 0 24 24"><path d="M3 7l9-4 9 4-9 4-9-4zm0 5l9 4 9-4M3 17l9 4 9-4" /></svg>,
   ferro: <svg viewBox="0 0 24 24"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3" /></svg>,
   recovery: <svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></svg>,
-  journal: <svg viewBox="0 0 24 24"><path d="M6 3h11a2 2 0 0 1 2 2v16l-4-2-4 2-4-2-3 2V5a2 2 0 0 1 2-2zM9 8h6M9 12h6" /></svg>,
 };
 
 const PAGES: { id: PageId; title: string; short: string }[] = [
-  { id: 'heat', title: 'Расчёт ферросплавов', short: 'Плавка' },
+  { id: 'heats', title: 'Плавки', short: 'Плавки' },
+  { id: 'calc', title: 'Калькулятор ферросплавов', short: 'Расчёт' },
   { id: 'scrap', title: 'Скрап', short: 'Скрап' },
   { id: 'ferro', title: 'Ферросплавы', short: 'Ферро' },
   { id: 'recovery', title: 'Усвоение', short: 'Усвоение' },
-  { id: 'journal', title: 'Журнал плавок', short: 'Журнал' },
 ];
 
-const fromHash = (): PageId => {
-  const h = location.hash.slice(1) as PageId;
-  return PAGES.some((p) => p.id === h) ? h : 'heat';
+const fromHash = (): { page: PageId; heat?: string } => {
+  const [h, id] = location.hash.slice(1).split('/');
+  if (h === 'heat' && id) return { page: 'heats', heat: id };
+  return { page: PAGES.some((p) => p.id === h) ? (h as PageId) : 'heats' };
 };
 
 export default function App() {
-  const [page, setPage] = useState<PageId>(fromHash);
+  const [route, setRoute] = useState(fromHash);
+  const page = route.page;
   const [user, setUser] = useState(currentUser());
   const [askUser, setAskUser] = useState(!currentUser());
   const [nick, setNick] = useState(user);
   useEffect(() => {
-    const h = () => setPage(fromHash());
+    const h = () => setRoute(fromHash());
     window.addEventListener('hashchange', h);
     return () => window.removeEventListener('hashchange', h);
   }, []);
   const go = (id: PageId) => {
     location.hash = id;
-    setPage(id);
+    setRoute({ page: id });
+  };
+  const openHeat = (id: string) => {
+    location.hash = `heat/${id}`;
+    setRoute({ page: 'heats', heat: id });
   };
   const cur = PAGES.find((p) => p.id === page)!;
 
@@ -74,15 +82,12 @@ export default function App() {
           </button>
         </header>
         <div className="content">
-          {page === 'heat' && <FerroCalc />}
+          {page === 'heats' && !route.heat && <HeatsPage open={openHeat} />}
+          {page === 'heats' && route.heat && <HeatPage key={route.heat} id={route.heat} onBack={() => go('heats')} />}
+          {page === 'calc' && <FerroCalc />}
           {page === 'scrap' && <ScrapPage />}
           {page === 'ferro' && <FerroPage />}
           {page === 'recovery' && <RecoveryPage />}
-          {page === 'journal' && (
-            <div className="empty">
-              <p>Журнал плавок появится на следующем этапе: паспорт плавки, завалка из таблицы скрапа, полупродукт, ферросплавы, ковшевая проба и итоги с угаром.</p>
-            </div>
-          )}
         </div>
       </main>
 

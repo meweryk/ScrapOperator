@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { calcFerro, DEFAULT_RECOVERY, ELEMENTS, idx, METHOD_LABEL, targetChem, type Element, type Method } from '../calc';
+import { calcFerro, ELEMENTS, idx, recoveryFor, targetChem, type Element, type Method } from '../calc';
+import { ProcessSelect, useProcesses } from '../db/processes';
 import { db } from '../db/db';
 import { alive } from '../db/repo';
 import { usePersistent } from '../hooks';
@@ -23,8 +24,8 @@ const toVec = (c: ChemStr) => ELEMENTS.map((e) => num(c[e]));
 export default function FerroCalc() {
   const [d, setD] = usePersistent<Draft>('draft-ferro', EMPTY);
   const ferro = alive(useLiveQuery(() => db.ferro.toArray(), []) ?? []);
-  const recovery = useLiveQuery(() => db.settings.get('recovery'), [])?.value as typeof DEFAULT_RECOVERY | undefined;
-  const K = (recovery ?? DEFAULT_RECOVERY)[d.method].ferro;
+  const procs = useProcesses();
+  const K = recoveryFor(procs.table, d.method, 'ferro');
   const set = (p: Partial<Draft>) => setD((o) => ({ ...o, ...p }));
 
   const min = toVec(d.min), max = toVec(d.max);
@@ -81,12 +82,8 @@ export default function FerroCalc() {
         <div className="row-fields">
           <NumInput label="Масса" suffix="т" value={d.meltMass} onChange={(meltMass) => set({ meltMass })} />
           <label className="field">
-            <span className="field-label">Метод выплавки</span>
-            <select value={d.method} onChange={(e) => set({ method: e.target.value as Method })}>
-              {(Object.keys(METHOD_LABEL) as Method[]).map((m) => (
-                <option key={m} value={m}>{METHOD_LABEL[m]}</option>
-              ))}
-            </select>
+            <span className="field-label">Процесс</span>
+            <ProcessSelect list={procs.list} value={d.method} onChange={(method) => set({ method })} />
           </label>
         </div>
         <div className="sub-label">Химсостав пробы, %</div>
@@ -147,7 +144,7 @@ export default function FerroCalc() {
                 </tbody>
               </table>
             </div>
-            <p className="hint">Усвоение ({METHOD_LABEL[d.method].toLowerCase()}, ферросплавы): {ELEMENTS.map((e: Element, i) => `${e} ${K[i]}`).join(' · ')}</p>
+            <p className="hint">Усвоение («{procs.label(d.method)}», из ферросплавов): {ELEMENTS.map((e: Element, i) => `${e} ${K[i]}`).join(' · ')}</p>
           </>
         )}
       </Card>
