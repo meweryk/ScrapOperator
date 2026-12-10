@@ -29,7 +29,8 @@ export default defineConfig(({ mode }) => ({
           { src: 'icon-maskable.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
-      workbox: { globPatterns: ['**/*.{js,css,html,svg,png}'] },
+      // ocr/ — движок и словари распознавания (≈11 МБ) кэшируются целиком, чтобы работать без сети
+      workbox: { globPatterns: ['**/*.{js,css,html,svg,png,wasm,traineddata}'], maximumFileSizeToCacheInBytes: 4 * 1024 * 1024 },
     }),
   ],
 }));

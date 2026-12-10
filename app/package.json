@@ -1,15 +1,16 @@
 {
   "name": "scrapoperator",
   "private": true,
-  "version": "0.7.4",
+  "version": "0.8.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc -b && vite build",
+    "dev": "npm run ocr && vite",
+    "build": "npm run ocr && tsc -b && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "build:native": "tsc -b && vite build --mode native",
-    "android": "npm run build:native && npx cap sync android"
+    "build:native": "npm run ocr && tsc -b && vite build --mode native",
+    "android": "npm run build:native && npx cap sync android",
+    "ocr": "node scripts/copy-ocr.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^9.1.1",
@@ -21,10 +22,13 @@
     "dexie-react-hooks": "^4.4.0",
     "exceljs": "^4.4.0",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "tesseract.js": "^7.0.0"
   },
   "devDependencies": {
     "@capacitor/cli": "^9.1.1",
+    "@tesseract.js-data/eng": "^1.0.0",
+    "@tesseract.js-data/rus": "^1.0.0",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",

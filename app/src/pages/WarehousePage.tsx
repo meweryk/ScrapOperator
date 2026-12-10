@@ -6,6 +6,7 @@ import { alive, remove, save } from '../db/repo';
 import { useStock } from '../stock/useStock';
 import type { BatchStock } from '../stock/stock';
 import { Card, ChemNums, Modal, NumField, TextField } from '../components/ui';
+import { OcrModal } from '../ocr/OcrModal';
 import { MaterialPicker, type Picked } from '../components/MaterialPicker';
 import { fmt } from '../format';
 
@@ -108,6 +109,7 @@ function BatchModal({ b, onClose }: { b: Partial<Batch> | null; onClose: () => v
   const [d, setD] = useState<Partial<Batch> | null>(b);
   const suppliers = alive(useLiveQuery(() => db.suppliers.toArray(), []) ?? []);
   const [last, setLast] = useState(b);
+  const [ocr, setOcr] = useState(false);
   if (b !== last) {
     setLast(b);
     setD(b);
@@ -135,7 +137,8 @@ function BatchModal({ b, onClose }: { b: Partial<Batch> | null; onClose: () => v
           <NumField label="Цена" suffix="за т" value={d.price ?? 0} onChange={(v) => setD({ ...d, price: v || undefined })} />
           <TextField label="Накладная / сертификат" value={d.doc ?? ''} onChange={(v) => setD({ ...d, doc: v })} />
         </div>
-        <div className="sub-label">Химсостав по входному контролю, %</div>
+        <div className="sub-label row-inline">Химсостав по входному контролю, % <button className="btn ghost small" onClick={() => setOcr(true)}>С фото сертификата</button></div>
+        <OcrModal open={ocr} mode="chem" title="Входной контроль: химсостав с фото" onClose={() => setOcr(false)} onChem={(chem) => setD({ ...d, chem })} />
         <ChemNums value={d.chem ?? {}} onChange={(chem) => setD({ ...d, chem })} />
         <TextField label="Примечание" value={d.note ?? ''} onChange={(v) => setD({ ...d, note: v })} />
         <div className="modal-actions">
