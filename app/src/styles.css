@@ -309,3 +309,6 @@ table.scrap-tree .tree-label { position: sticky; left: 12px; display: inline-blo
 .ocr-adds .cell-input.num { min-width: 70px; width: 80px; }
 .ocr-adds tr.muted td { opacity: .5; }
 .sub-label.row-inline .btn { text-transform: none; letter-spacing: 0; }
+.update-check p { margin: 8px 0 0; }
+.update-check.compact { display: flex; flex-direction: column; align-items: flex-start; }
+.update-check.compact p { font-size: .78rem; }

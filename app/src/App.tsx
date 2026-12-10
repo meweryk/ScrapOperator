@@ -11,6 +11,7 @@ import { APP_VERSION, START_YEAR } from './data/versions';
 import { currentUser, setCurrentUser } from './db/repo';
 import { Modal } from './components/ui';
 import { UpdateBanner } from './components/UpdateBanner';
+import { UpdateCheck } from './components/UpdateCheck';
 
 type PageId = 'heats' | 'calc' | 'scrap' | 'ferro' | 'recovery' | 'stock' | 'about';
 
@@ -78,6 +79,7 @@ export default function App() {
         </nav>
         <div className="sidebar-foot">
           <button className="version-tag" onClick={() => go('about')} title="История версий">v{APP_VERSION}</button>
+          <UpdateCheck compact />
           <a href="../index.html">Старая версия</a>
           <span className="copyright">© {START_YEAR} meweryk</span>
         </div>
