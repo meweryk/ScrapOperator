@@ -12,6 +12,7 @@ import { fmt, kg } from '../format';
 import { heatWorkbook } from '../io/heatExcel';
 import { Report } from '../components/Report';
 import { PhotosCard } from '../components/Photos';
+import { OcrModal } from '../ocr/OcrModal';
 import { download, safeName, XLSX_TYPE } from '../io/download';
 import { useStock } from '../stock/useStock';
 import { fifo, type BatchStock } from '../stock/stock';
@@ -291,6 +292,7 @@ function StageView({ h, i, calc, target, min, max, rec, procs, procLabel, update
   const c = calc[i];
   const [picker, setPicker] = useState<'scrap' | 'ferro' | null>(null);
   const [stockPick, setStockPick] = useState(false);
+  const [ocr, setOcr] = useState<'chem' | 'additions' | null>(null);
   const [edit, setEdit] = useState<Addition | null>(null);
   const stock = useStock();
   const setStage = (fn: (s: Stage) => Stage) => update((x) => { x.stages[i] = fn(x.stages[i]); return x; });
@@ -336,6 +338,7 @@ function StageView({ h, i, calc, target, min, max, rec, procs, procLabel, update
             <button className="btn small" onClick={() => setPicker('scrap')}>+ Шихта (скрап)</button>
             <button className="btn small" onClick={() => setPicker('ferro')}>+ Ферросплав</button>
             <button className="btn small" onClick={() => setStockPick(true)}>+ Со склада</button>
+            <button className="btn small" onClick={() => setOcr('additions')}>+ С фото</button>
             <button className="btn ghost small" onClick={() => setEdit({ id: uid(), name: '', kind: 'scrap', chem: {}, mass: 0, contamination: 0, source: 'manual' })}>+ Вручную</button>
           </div>
         </div>
@@ -380,7 +383,7 @@ function StageView({ h, i, calc, target, min, max, rec, procs, procLabel, update
 
       {i > 0 && <FerroCard c={c} target={target} K={recoveryFor(rec, st.method, 'ferro')} procName={procLabel(st.method)} onAdd={(adds) => setStage((s) => ({ ...s, additions: [...s.additions, ...adds] }))} />}
 
-      <Card title={SAMPLE_LABEL[st.kind]} className={i > 0 ? '' : 'span-2'}>
+      <Card title={SAMPLE_LABEL[st.kind]} className={i > 0 ? '' : 'span-2'} actions={<button className="btn small" onClick={() => setOcr('chem')}>Химсостав с фото</button>}>
         <div className="row-fields">
           <NumField label="Масса металла" suffix="т" value={st.sample?.mass ?? 0} onChange={(v) => setStage((s) => ({ ...s, sample: { chem: s.sample?.chem ?? {}, ...s.sample, mass: v } }))} />
           <TextField label="Время пробы" type="time" value={st.sample?.time ?? ''} onChange={(v) => setStage((s) => ({ ...s, sample: { mass: s.sample?.mass ?? 0, chem: s.sample?.chem ?? {}, time: v } }))} />
@@ -424,6 +427,32 @@ function StageView({ h, i, calc, target, min, max, rec, procs, procLabel, update
 
       {st.kind === 'pour' && <ResultsCard h={h} update={update} />}
 
+      {ocr === 'chem' && (
+        <OcrModal
+          open
+          mode="chem"
+          title={`${SAMPLE_LABEL[st.kind]}: химсостав с фото`}
+          heatId={h.id}
+          stageId={st.id}
+          caption={`Химанализ · ${st.name}`}
+          min={h.min}
+          max={h.max}
+          onClose={() => setOcr(null)}
+          onChem={(chem) => setStage((s) => ({ ...s, sample: { mass: s.sample?.mass ?? 0, ...s.sample, chem } }))}
+        />
+      )}
+      {ocr === 'additions' && (
+        <OcrModal
+          open
+          mode="additions"
+          title={`${st.name}: добавки с фото`}
+          heatId={h.id}
+          stageId={st.id}
+          caption={`Добавки · ${st.name}`}
+          onClose={() => setOcr(null)}
+          onAdditions={(adds) => setStage((s) => ({ ...s, additions: [...s.additions, ...adds] }))}
+        />
+      )}
       <MaterialPicker open={!!picker} mode={picker ?? 'scrap'} onClose={() => setPicker(null)} onPick={addPicked} />
       <StockPicker open={stockPick} stock={stock} onClose={() => setStockPick(false)} onPick={(b) => {
         setStockPick(false);

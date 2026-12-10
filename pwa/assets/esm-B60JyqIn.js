@@ -1,2 +1,0 @@
-const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["./web-ClGnvogW.js","./index-Caqi8ITo.js","./index-DhNFnSKH.css"])))=>i.map(i=>d[i]);
-import{a as e,i as t}from"./index-Caqi8ITo.js";var n=t(`Printer`,{web:()=>e(()=>import(`./web-ClGnvogW.js`).then(e=>new e.PrinterWeb),__vite__mapDeps([0,1,2]),import.meta.url)});export{n as Printer};
