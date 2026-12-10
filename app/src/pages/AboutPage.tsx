@@ -1,9 +1,13 @@
 import { Card } from '../components/ui';
+import { UpdateCheck } from '../components/UpdateCheck';
 import { APP_VERSION, START_YEAR, VERSIONS } from '../data/versions';
 
 export default function AboutPage() {
   return (
     <div className="page-grid about">
+      <Card title={`Версия ${APP_VERSION}`} className="span-2">
+        <UpdateCheck />
+      </Card>
       <Card title="Что это за программа" className="span-2">
         <p>
           <b>ScrapOperator</b> — рабочий инструмент мастера или технолога электросталеплавильного участка. Программа помогает подготовить шихту под заданную

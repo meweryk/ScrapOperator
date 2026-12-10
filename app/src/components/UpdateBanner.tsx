@@ -1,16 +1,8 @@
 import { useEffect, useState } from 'react';
-import { APP_VERSION } from '../data/versions';
 import { isNative } from '../native/platform';
+import { checkLatest, onUpdate, openApkDownload, setAvailable, updateAvailable } from '../native/updates';
 
-const REPO = 'meweryk/ScrapOperator';
-const APK_URL = `https://github.com/${REPO}/releases/latest/download/ScrapOperator.apk`;
-
-/** 0.7.10 > 0.7.9 */
-export function newer(a: string, b: string) {
-  const pa = a.replace(/^v/, '').split('.').map(Number), pb = b.replace(/^v/, '').split('.').map(Number);
-  for (let i = 0; i < 3; i++) if ((pa[i] ?? 0) !== (pb[i] ?? 0)) return (pa[i] ?? 0) > (pb[i] ?? 0);
-  return false;
-}
+export { newer } from '../native/updates';
 
 /**
  * Полоска «Доступна новая версия».
@@ -18,7 +10,7 @@ export function newer(a: string, b: string) {
  * Веб-версия (PWA): новая версия скачивается в фоне, включается по кнопке «Обновить».
  */
 export function UpdateBanner() {
-  const [apk, setApk] = useState<string | null>(null);
+  const [apk, setApk] = useState<string | null>(updateAvailable());
   const [sw, setSw] = useState<ServiceWorker | null>(null);
   const [hidden, setHidden] = useState(false);
 
@@ -26,21 +18,16 @@ export function UpdateBanner() {
     if (!isNative) return;
     let last = 0;
     const check = async () => {
-      if (Date.now() - last < 30 * 60 * 1000 || !navigator.onLine) return;
+      if (Date.now() - last < 10 * 60 * 1000) return;
       last = Date.now();
-      try {
-        const r = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`, { headers: { Accept: 'application/vnd.github+json' } });
-        if (!r.ok) return;
-        const tag = String((await r.json()).tag_name ?? '').replace(/^v/, '');
-        if (tag && newer(tag, APP_VERSION) && localStorage.getItem('so-skip-version') !== tag) setApk(tag);
-      } catch {
-        /* нет сети — проверим позже */
-      }
+      const r = await checkLatest();
+      if (r.ok && r.available && localStorage.getItem('so-skip-version') !== r.latest) setAvailable(r.latest);
     };
+    const off = onUpdate((v) => { setApk(v); if (v) setHidden(false); });
     check();
     const onVis = () => document.visibilityState === 'visible' && check();
     document.addEventListener('visibilitychange', onVis);
-    return () => document.removeEventListener('visibilitychange', onVis);
+    return () => { off(); document.removeEventListener('visibilitychange', onVis); };
   }, []);
 
   useEffect(() => {
@@ -70,7 +57,7 @@ export function UpdateBanner() {
     <div className="update-banner" role="status">
       <span>{apk ? `Доступна новая версия ${apk}` : 'Доступна новая версия программы'}</span>
       {apk ? (
-        <a className="btn small" href={APK_URL}>Скачать</a>
+        <button className="btn small" onClick={openApkDownload}>Скачать</button>
       ) : (
         <button className="btn small" onClick={() => sw?.postMessage({ type: 'SKIP_WAITING' })}>Обновить</button>
       )}
